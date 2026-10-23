@@ -61,6 +61,7 @@ export default class CVTours extends Component
 
     private _tours: ITour[] = [];
     private _stepRequest: { tourIndex: number; stepIndex: number; interpolate: boolean } = null;
+    private _restoreSceneOnDisable = true;
 
     protected get analytics() {
         return this.getMainComponent(CVAnalytics);
@@ -88,6 +89,19 @@ export default class CVTours extends Component
     get activeStep() {
         const tour = this.activeTour;
         return tour ? tour.steps[this.outs.stepIndex.value] : null;
+    }
+
+    /**
+     * Shows or hides tours for an authoring task, which saves and restores the viewport itself:
+     * the reader and the selected tour are left as they are, and unless `restoreScene` is set,
+     * the pre-tour camera and scene are neither stored nor recalled.
+     */
+    setTaskEnabled(enabled: boolean, restoreScene: boolean)
+    {
+        if (this.ins.enabled.value !== enabled) {
+            this._restoreSceneOnDisable = restoreScene;
+            this.ins.enabled.setValue(enabled);
+        }
     }
 
     /**
@@ -275,15 +289,18 @@ export default class CVTours extends Component
                 this.setup.navigation.ins.isInUse.setValue(true); // count tour as interaction
                 this.snapshots.endTween();
 
-                // store pre-tour scene state
-                const state: ITweenState = {
-                    id: CVTours.sceneSnapshotId,
-                    curve: EEasingCurve.EaseOutQuad,
-                    duration: 1,
-                    threshold: 0,
-                    values: machine.getCurrentValues(),
-                };
-                machine.setState(state);
+                // Explorer playback owns a scene snapshot; authoring tasks use CVTask's viewport state.
+                if (this._restoreSceneOnDisable) {
+                    // store pre-tour scene state
+                    const state: ITweenState = {
+                        id: CVTours.sceneSnapshotId,
+                        curve: EEasingCurve.EaseOutQuad,
+                        duration: 1,
+                        threshold: 0,
+                        values: machine.getCurrentValues(),
+                    };
+                    machine.setState(state);
+                }
                 ins.first.set();
                 ins.focus.setValue(true);
             }
@@ -291,8 +308,11 @@ export default class CVTours extends Component
                 outs.tourIndex.set();
                 this.snapshots.endTween();
 
-                // recall pre-tour scene state
-                machine.tweenToView(CVTours.sceneSnapshotId, context.secondsElapsed);
+                if (this._restoreSceneOnDisable) {
+                    // recall pre-tour scene state
+                    machine.tweenToView(CVTours.sceneSnapshotId, context.secondsElapsed);
+                }
+                this._restoreSceneOnDisable = true;
                 machine.deleteState(CVTours.sceneSnapshotId);
 
                 srElement.textContent = "";

@@ -102,18 +102,6 @@ export default class CVActionsTask extends CVTask
         return new ActionsTaskView(this);
     }
 
-    activateTask()
-    {   
-        super.activateTask();
-        this.startObserving();
-    }
-
-    deactivateTask()
-    {
-        this.stopObserving();
-        super.deactivateTask();
-    }
-
     update()
     {
         const { ins } = this;
@@ -124,6 +112,7 @@ export default class CVActionsTask extends CVTask
 
             if(ins.activeId.changed) {
                 this.onActionChange();
+                this.updateUI();
                 return true;
             }
 
@@ -144,6 +133,7 @@ export default class CVActionsTask extends CVTask
                 this.onActionChange();
                 this.synchActionOptions();
                 this.actionManager.refreshActions();
+                this.updateUI();
                 return true;
             }
             if (ins.delete.changed) {
@@ -151,10 +141,14 @@ export default class CVActionsTask extends CVTask
                 ins.activeId.setValue("");
                 this.synchActionOptions();
                 this.actionManager.refreshActions();
+                this.updateUI();
                 return true;
             }
 
             const action = meta.actions.get(ins.activeId.value);
+            if (!action) {
+                return true;
+            }
             if (action && (ins.type.changed || ins.trigger.changed || ins.animation.changed || ins.style.changed 
                 || ins.speed.changed || ins.clamp.changed)) {
                 action.type = EActionType[ins.type.value] as TActionType;
@@ -196,7 +190,7 @@ export default class CVActionsTask extends CVTask
                     this.synchTourStepOptions();
                     this.ins.tourStep.setValue(0);
                 }
-                action.triggerDetail = this.ins.tour.value > 0 ? (this.tours.tours[this.ins.tour.value-1].steps[this.ins.tourStep.value]?.id || "" ): "";
+                action.triggerDetail = this.tours.tours[this.ins.tour.value - 1]?.steps[this.ins.tourStep.value]?.id || "";
             }
             if(ins.action.changed) {
                 action.triggerDetail = ins.action.value > 0 ? this._actionIds[ins.action.value] : undefined;
@@ -314,6 +308,7 @@ export default class CVActionsTask extends CVTask
             next.setup.actions.outs.fired.on("value", this.updateUI, this);
 
             this.synchTourOptions();
+            this.synchAudioOptions();
             this.synchActionOptions();
             this.synchStateOptions();
         }
