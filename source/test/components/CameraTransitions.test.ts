@@ -224,7 +224,7 @@ describe("Camera transitions", function() {
             }
             else {
                 CVAnnotationsTask.prototype.restoreAnnotationView.call({
-                    _machine: machine, _activeAnnotations: { activeAnnotation: annotation },
+                    _machine: machine, activeAnnotations: { activeAnnotation: annotation },
                     selectedState: "annotation", getMainComponent: () => ({ context: context(0) }),
                 } as any);
             }
