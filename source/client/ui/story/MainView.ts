@@ -33,9 +33,9 @@ import NavigatorPanel from "./NavigatorPanel";
 import CVTaskProvider from "../../components/CVTaskProvider";
 import CVDocumentProvider, { IActiveDocumentEvent } from "../../components/CVDocumentProvider";
 import CVActionsTask from "../../components/CVActionsTask";
+import CVCaptureTask from "../../components/CVCaptureTask";
 import CVCollectionTask from "../../components/CVCollectionTask";
 import CVToursTask from "../../components/CVToursTask";
-import CVCaptureTask from "../../components/CVCaptureTask";
 
 import TaskBar from "./TaskBar";
 import ArticleEditor from "./ArticleEditor";
