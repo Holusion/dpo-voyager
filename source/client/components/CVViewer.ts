@@ -72,6 +72,8 @@ export default class CVViewer extends Component
     private _loadedModels = new Set<CVModel2>();
 
     protected static readonly ins = {
+        /** Whether the introduction shows at load */
+        introEnabled: types.Boolean("Introduction.Enabled", true),
         annotationsVisible: types.Boolean("Annotations.Visible"),
         annotationExit: types.Event("Annotations.Exit"),
         annotationFocus: types.Boolean("Annotations.Focus", false),
@@ -105,6 +107,7 @@ export default class CVViewer extends Component
 
     get settingProperties() {
         return [
+            this.ins.introEnabled,
             this.ins.annotationsVisible,
             this.ins.activeTags,
             this.ins.sortedTags,
@@ -303,6 +306,7 @@ export default class CVViewer extends Component
             isWallMountAR: data.isWallMountAR || false,
             arScale: data.arScale || 1.0,
             annotationsVisible: !!data.annotationsVisible,
+            introEnabled: data.introEnabled !== false,
             activeTags: data.activeTags || "",
             sortedTags: data.sortedTags || "",
             radioTags: data.radioTags !== undefined ? !!data.radioTags : ins.radioTags.schema.preset,
@@ -328,6 +332,9 @@ export default class CVViewer extends Component
 
         if (ins.annotationsVisible.value) {
             data.annotationsVisible = true;
+        }
+        if (!ins.introEnabled.value) {
+            data.introEnabled = false;
         }
         if (ins.activeTags.value) {
             data.activeTags = ins.activeTags.value;

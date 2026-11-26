@@ -72,6 +72,8 @@ export interface IViewer
     isWallMountAR: boolean;
     arScale: number;
     annotationsVisible?: boolean;
+    /** Whether the introduction shows at load. Saved when false only: it always did before. */
+    introEnabled?: boolean;
     activeTags?: string;
     sortedTags?: string;
     radioTags?: boolean;
