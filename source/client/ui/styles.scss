@@ -180,7 +180,7 @@
 
 @keyframes spin { 100% { transform:rotate(360deg); } }
 
-.sv-prompt, .sv-spinner {
+.sv-spinner {
   @include styles.fullsize;
   display: flex;
   justify-content: center;
