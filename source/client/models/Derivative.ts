@@ -59,116 +59,11 @@ export interface IDerivative extends IDerivativeJSON
     assets: Asset[];
 }
 
-interface Cached<T>{
-    ref: number;
-    asset: Promise<T>;
-}
-
-class ObjectCache<T extends object>{
-    #rlookup = new WeakMap<T, string>();
-    #refs = new Map<string,Cached<T>>();
-
-    #gc(id :string, destructor :(asset :T)=>void) :boolean{
-        const cached = this.#refs.get(id);
-        if(!cached) return false;
-        if(cached.ref == 0){
-            cached.asset.then((a)=>{
-
-                if (ENV_DEVELOPMENT) {
-                    console.debug("Dispose of ", id);
-                }
-                destructor(a);
-            });
-            this.#refs.delete(id);
-            return true;
-        }else{
-            console.debug("Abort GC for %s", id);
-        }
-        return false;
-    }
-
-    ref(id :string, getter:()=>Promise<T>) :Promise<T> {
-        let cached = this.#refs.get(id);
-        if(cached) {
-            cached.ref++;
-            console.debug("referencing cached asset %s : %d ", id, cached.ref);
-            return cached.asset;
-        }
-
-        if (ENV_DEVELOPMENT) {
-            console.debug("Fetch object %s", id);
-        }
-        const asset = getter().then((a)=>{
-            this.#rlookup.set(a, id);
-            return a;
-        });
-        this.#refs.set(id, {ref: 1, asset});
-        return asset;
-    }
-
-    unref(asset :T, destructor:(asset :T)=>void) :void{
-
-        const id = this.#rlookup.get(asset);
-        if(!id) return console.warn("Failed to unref unknown asset");
-
-        const cached = this.#refs.get(id);
-        if(!cached) return console.warn("Can't unref asset id %s", id);
-        //Ensure actual unref is delayed until the next tick
-        if( --cached.ref == 0){
-            //GC is delayed because we don't want to race for some asset being removed from the scene then added just after
-            //Like what  `CVDocument.openDocument()` do.
-            setTimeout(()=>{
-                if(this.#gc(id, destructor)){
-                    this.#rlookup.delete(asset);
-                }
-            }, 500);
-        }else{
-            console.debug("Ref count for %s : %d ", id, cached.ref);
-        }
-    }
-
-    cached(id :string) :boolean{
-        return this.#refs.has(id);
-    }
-}
-
 export default class Derivative extends Document<IDerivative, IDerivativeJSON>
 {
-    static _cache = new ObjectCache<Object3D>();
     static fromJSON(json: IDerivativeJSON)
     {
         return new Derivative(json);
-    }
-
-    /**
-     * Destructor for cached model objects. Disposes the variant materials
-     * (created by ModelReader on the KHR_materials_variants path) together
-     * with the object itself.
-     *
-     * This MUST only run when the ref-counted cache entry is actually being
-     * disposed (refcount → 0). Two derivatives sharing the same GLB resolve
-     * to the same cached Object3D; nulling `variantMaterials` on every unload
-     * would corrupt the state of the derivative still using the object.
-     */
-    static disposeModel(model: Object3D)
-    {
-        if (model.userData["variants"]) {
-            const materials = model.userData["variants"].variantMaterials;
-            for (let key_a in materials) {
-                const material = materials[key_a] as Material;
-                if (material) {
-                    for (let key_b in material) {
-                        const texture = material[key_b] as Texture;
-                        if (texture && texture.isTexture) {
-                            texture.dispose();
-                        }
-                    }
-                    material.dispose();
-                }
-            }
-            model.userData["variants"].variantMaterials = null;
-        }
-        disposeObject(model);
     }
 
     model: Object3D = null;
@@ -258,10 +153,10 @@ export default class Derivative extends Document<IDerivative, IDerivativeJSON>
         const modelAsset = this.findAsset(EAssetType.Model);
 
         if (modelAsset) {
-            return await Derivative._cache.ref(modelAsset.data.uri, ()=>assetReader.getModel(modelAsset.data.uri,  {signal: this.abortControl.signal}))
+            return await assetReader.getModel(modelAsset.data.uri, {signal: this.abortControl.signal})
             .then(object => {
                 if (this.model) {
-                    Derivative._cache.unref(this.model, (model)=>Derivative.disposeModel(model));
+                    disposeObject(this.model);
                 }
                 this.model = object;
                 return object;
@@ -314,17 +209,27 @@ export default class Derivative extends Document<IDerivative, IDerivativeJSON>
             this.setLoading(null);
         }
         if (this.model) {
-            // Variant materials are disposed by disposeModel(), but only when the
-            // shared cache entry is actually reclaimed (refcount → 0). Disposing
-            // them here would corrupt a sibling derivative sharing the same GLB.
-            Derivative._cache.unref(this.model, (model)=>Derivative.disposeModel(model));
+            // handle disposing variants
+            if(this.model.userData["variants"]) {
+                const materials = this.model.userData["variants"].variantMaterials;
+                for (let key_a in materials) {
+                    const material = materials[key_a] as Material;
+                    if (material) {
+                        for (let key_b in material) {
+                            const texture = material[key_b] as Texture;
+                            if (texture && texture.isTexture) {
+                                texture.dispose();
+                            }
+                        }
+                        material.dispose();
+                    }
+                };
+                this.model.userData["variants"].variantMaterials = null;
+            }
+
+            disposeObject(this.model);
             this.model = null;
         }
-    }
-
-    isCached() :boolean{
-        const modelAsset = this.findAsset(EAssetType.Model);
-        return modelAsset ? Derivative._cache.cached(modelAsset.data.uri) : false;
     }
 
     createAsset(type: EAssetType, uri: string)

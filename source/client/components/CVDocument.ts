@@ -58,8 +58,6 @@ export default class CVDocument extends CRenderGraph
     protected titles: Dictionary<string> = {};
     protected intros: Dictionary<string> = {};
     protected _meta: CVMeta = null;
-    
-    protected ref_id :number = -1;
 
     protected static readonly ins = {
         dumpJson: types.Event("Document.DumpJSON"),
@@ -283,7 +281,6 @@ export default class CVDocument extends CRenderGraph
             this.outs.assetPath.setValue(assetPath);
             this.name = this.getMainComponent(CVAssetManager).getAssetName(assetPath);
         }
-        this.ref_id = documentData.asset.id;
     }
 
     appendModel(assetPath: string, quality?: EDerivativeQuality | string, parent?: NVNode | NVScene) : CVModel2
@@ -335,8 +332,6 @@ export default class CVDocument extends CRenderGraph
                 type: CVDocument.mimeType,
                 version: CVDocument.version,
                 generator: "Voyager",
-                id: this.ref_id,
-
             },
             scene: 0,
             scenes: [],
