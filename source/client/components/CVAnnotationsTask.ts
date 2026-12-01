@@ -176,16 +176,8 @@ export default class CVAnnotationsTask extends CVTask
     {
         const machine = this._machine;
         const annotation = this._activeAnnotations.activeAnnotation;
-        
-        // If activeAnnotation is being tracked, make sure it is set
-        const activeIdx = machine.getTargetProperties().findIndex(prop => prop.name == "ActiveId");
-        if(activeIdx >= 0) {
-            const viewState = machine.getState(this.selectedState);
-            viewState.values[activeIdx] = annotation.data.id;
-        }
-        
         const pulse = this.getMainComponent(CPulse);
-        machine.tweenTo(this.selectedState, pulse.context.secondsElapsed);
+        machine.tweenToAnnotationView(this.selectedState, pulse.context.secondsElapsed, annotation.data.id);
     }
 
     deleteAnnotationView()

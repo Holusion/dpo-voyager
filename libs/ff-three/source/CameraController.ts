@@ -177,6 +177,7 @@ export default class CameraController implements IManip
         }
         this.velocity.x = this.velocity.y = 0;
         this.deltaX = this.deltaY = 0;
+        this.deltaPinch = 1;
         this.deltaWheel = 0;
     }
 
