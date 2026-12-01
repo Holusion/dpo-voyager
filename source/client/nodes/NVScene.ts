@@ -62,10 +62,9 @@ export default class NVScene extends NVNode
         const nodeIndices = scene.nodes;
         if (nodeIndices) {
             nodeIndices.forEach(nodeIndex => {
-                const nodeData = document.nodes[nodeIndex];
-                const childNode = this.graph.createCustomNode(NVNode, nodeData.name, nodeData.id);
-                childNode.fromDocument(document, nodeIndex, pathMap);
+                const childNode = this.createChildNode(document, nodeIndex);
                 this.transform.addChild(childNode.transform);
+                childNode.fromDocument(document, nodeIndex, pathMap);
             });
         }
         

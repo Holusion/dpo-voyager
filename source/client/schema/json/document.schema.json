@@ -32,7 +32,8 @@
             "type": "object",
             "properties": {
                 "id": {
-                    "type":"string"
+                    "description": "Identifier for this node, stable across load/save round-trips.",
+                    "type": "string"
                 },
                 "name": {
                     "type": "string"
