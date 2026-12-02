@@ -19,7 +19,7 @@ import System from "@ff/graph/System";
 
 import "@ff/ui/Button";
 
-import SystemView, { customElement, html } from "@ff/scene/ui/SystemView";
+import SystemView, { customElement, html, property } from "@ff/scene/ui/SystemView";
 import { classMap } from "lit-html/directives/class-map";
 
 import CVStoryApplication, { ESaveState } from "../../components/CVStoryApplication";
@@ -36,8 +36,24 @@ import { getFocusableElements } from "client/utils/focusHelpers";
 @customElement("sv-task-bar")
 export default class TaskBar extends SystemView
 {
+    /** Sent when the bar folds (detail true) or unfolds (detail false): the screen is narrow while it is folded. */
+    static readonly foldEvent = "sv-task-bar-fold";
+
     protected story: CVStoryApplication = null;
     protected taskProvider: CVTaskProvider = null;
+
+    /** The tasks, Download and Exit fold into a menu when the bar has no room for them. */
+    @property({ type: Boolean })
+    protected folded = false;
+
+    @property({ type: Boolean })
+    protected menuOpen = false;
+
+    /** The width the unfolded bar needs, measured when it last overflowed; 0 until then. */
+    private unfoldedWidth = 0;
+    /** Whether the bar last reported itself folded; it reports once measured. */
+    private reportedFolded = false;
+    private resizeObserver = new ResizeObserver(() => this.fitContent());
 
     constructor(system?: System)
     {
@@ -60,22 +76,26 @@ export default class TaskBar extends SystemView
         this.classList.add("sv-task-bar");
         this.setAttribute("role", "toolbar");
         this.onkeydown = this.onKeyDown.bind(this);
+        this.onPointerOutside = this.onPointerOutside.bind(this);
     }
 
     protected connected()
     {
-        this.taskProvider.on<ITaskSetEvent>("scoped-components", this.onUpdate, this);
+        this.taskProvider.on<ITaskSetEvent>("scoped-components", this.onContentChange, this);
         this.taskProvider.on<IActiveTaskEvent>("active-component", this.onUpdate, this);
-        this.language.outs.uiLanguage.on("value", this.onUpdate, this);
+        this.language.outs.uiLanguage.on("value", this.onContentChange, this);
         this.story.outs.saveState.on("value", this.onUpdate, this);
+        this.resizeObserver.observe(this);
     }
 
     protected disconnected()
     {
         this.story.outs.saveState.off("value", this.onUpdate, this);
-        this.taskProvider.off<ITaskSetEvent>("scoped-components", this.onUpdate, this);
+        this.taskProvider.off<ITaskSetEvent>("scoped-components", this.onContentChange, this);
         this.taskProvider.off<IActiveTaskEvent>("active-component", this.onUpdate, this);
-        this.language.outs.uiLanguage.on("value", this.onUpdate, this);
+        this.language.outs.uiLanguage.off("value", this.onContentChange, this);
+        this.resizeObserver.disconnect();
+        this.closeMenu();
     }
 
     protected render()
@@ -107,6 +127,35 @@ export default class TaskBar extends SystemView
         const capture = tasks.find(task => task instanceof CVCaptureTask);
         const renderTask = (task: CVTask) => html`<ff-button text=${languageManager.getUILocalizedString(task.text)} icon=${task.icon}
             ?selected=${task === activeTask} @click=${() => this.toggleTask(task)}></ff-button>`;
+        const saveButton = html`<ff-button class=${saveClasses} text=${saveName} icon=${saveIcon}
+            title=${saveTitle ? languageManager.getUILocalizedString(saveTitle) : saveName} @click=${this.onClickSave}></ff-button>`;
+        const downloadButton = downloadButtonVisible ? html`<ff-button text="${languageManager.getUILocalizedString("Download")}" icon="download" @click=${this.onClickDownload}></ff-button>` : null;
+        const exitButton = exitButtonVisible ? html`<ff-button text="${languageManager.getUILocalizedString("Exit")}" icon="exit" @click=${this.onClickExit}></ff-button>` : null;
+
+        this.classList.toggle("sv-folded", this.folded);
+        if (this.folded) {
+            // Capture and Save stay at hand; the tasks and the other commands fold into the menu, which closes once used.
+            const menuText = languageManager.getUILocalizedString("Menu");
+            return html`
+                <img class="sv-story-logo" src=${this.assetReader.getSystemAssetUrl("images/voyager-75grey.svg")} alt="Logo"/>
+                <div class="sv-mode ff-text">${taskModeText}</div>
+                <div class="sv-spacer"></div>
+                <div class="sv-divider"></div>
+                <div class="ff-flex-row ff-group">
+                    ${capture ? renderTask(capture) : null}
+                    ${saveButton}
+                    <ff-button class="sv-menu-button" icon="bars" title=${menuText} aria-haspopup="menu" aria-expanded=${this.menuOpen ? "true" : "false"}
+                        ?selected=${this.menuOpen} @click=${this.onClickMenu}></ff-button>
+                </div>
+                ${this.menuOpen ? html`<div class="sv-task-menu" role="menu" @click=${this.onClickMenuItem}>
+                    ${tasks.filter(task => task !== capture).map(renderTask)}
+                    ${downloadButton || exitButton ? html`<div class="sv-menu-divider"></div>` : null}
+                    ${downloadButton}
+                    ${exitButton}
+                </div>` : null}
+            `;
+        }
+
         return html`
             <img class="sv-story-logo" src=${this.assetReader.getSystemAssetUrl("images/voyager-75grey.svg")} alt="Logo"/>
             <div class="sv-mode ff-text">${taskModeText}</div>
@@ -120,12 +169,84 @@ export default class TaskBar extends SystemView
             <div class="sv-divider"></div>
             <div class="ff-flex-row ff-group">
                 ${capture ? renderTask(capture) : null}
-                <ff-button class=${saveClasses} text=${saveName} icon=${saveIcon}
-                    title=${saveTitle ? languageManager.getUILocalizedString(saveTitle) : saveName} @click=${this.onClickSave}></ff-button>
-                ${downloadButtonVisible ? html`<ff-button text="${languageManager.getUILocalizedString("Download")}" icon="download" @click=${this.onClickDownload}></ff-button>` : null}
-                ${exitButtonVisible ? html`<ff-button text="${languageManager.getUILocalizedString("Exit")}" icon="exit" @click=${this.onClickExit}></ff-button>` : null}
+                ${saveButton}
+                ${downloadButton}
+                ${exitButton}
             </div>
         `;
+    }
+
+    protected updated(changedProperties: Map<PropertyKey, unknown>)
+    {
+        super.updated(changedProperties);
+        if (!this.folded) {
+            this.closeMenu();
+            // The buttons render their texts after the bar: measure once they have.
+            const buttons = Array.from(this.getElementsByTagName("ff-button")) as SystemView[];
+            Promise.all(buttons.map(button => button.updateComplete)).then(() => this.fitContent());
+        }
+    }
+
+    /** Folds the bar when it overflows, and unfolds it when it has the room it needed. */
+    protected fitContent()
+    {
+        if (!this.folded) {
+            if (this.scrollWidth > this.clientWidth) {
+                this.unfoldedWidth = this.scrollWidth;
+                this.folded = true;
+            }
+        }
+        else if (this.unfoldedWidth && this.clientWidth >= this.unfoldedWidth) {
+            // Unfolded, the bar measures itself again before it reports.
+            this.folded = false;
+            return;
+        }
+        if (this.folded !== this.reportedFolded) {
+            this.reportedFolded = this.folded;
+            this.dispatchEvent(new CustomEvent(TaskBar.foldEvent, { detail: this.folded, bubbles: true }));
+        }
+    }
+
+    /** The bar's content changed width: unfold it to measure it again. */
+    protected onContentChange()
+    {
+        this.unfoldedWidth = 0;
+        this.folded = false;
+        this.requestUpdate();
+    }
+
+    protected onClickMenu()
+    {
+        if (this.menuOpen) {
+            this.closeMenu();
+        }
+        else {
+            this.menuOpen = true;
+            document.addEventListener("pointerdown", this.onPointerOutside, { capture: true });
+        }
+    }
+
+    /** A command picked from the menu closes it. */
+    protected onClickMenuItem(event: MouseEvent)
+    {
+        if (event.target instanceof Element && event.target.closest("ff-button")) {
+            this.closeMenu();
+        }
+    }
+
+    protected onPointerOutside(event: PointerEvent)
+    {
+        const menu = this.querySelector(".sv-task-menu");
+        const button = this.querySelector(".sv-menu-button");
+        if (event.target instanceof Node && !menu?.contains(event.target) && !button?.contains(event.target)) {
+            this.closeMenu();
+        }
+    }
+
+    protected closeMenu()
+    {
+        document.removeEventListener("pointerdown", this.onPointerOutside, { capture: true });
+        this.menuOpen = false;
     }
 
     protected toggleTask(task: CVTask)
@@ -156,7 +277,11 @@ export default class TaskBar extends SystemView
 
     protected onKeyDown(e: KeyboardEvent, id: string)
     {
-        if(e.code === "Tab") {
+        if (e.key === "Escape" && this.menuOpen) {
+            this.closeMenu();
+            (this.querySelector(".sv-menu-button") as HTMLElement)?.focus();
+        }
+        else if(e.code === "Tab") {
             const buttons = getFocusableElements(this);
             buttons.shift();
             buttons.forEach((element) => element.setAttribute("tabIndex", "-2"))

@@ -196,8 +196,10 @@ ff-tab-header, ff-dock-panel-header {
     align-items: stretch;
   }
 
+  // A set size: the bar measures whether it fits before the logo has loaded; see TaskBar.fitContent.
   .sv-story-logo {
-    height: 28px !important; 
+    height: 28px !important;
+    aspect-ratio: 380.54 / 83.1;
     margin: 8px;
     align-self: center;
   }
@@ -269,6 +271,53 @@ ff-tab-header, ff-dock-panel-header {
     font-size: 0.85em;
     display: block;
     align-self: flex-end;
+  }
+}
+
+// Folded, the bar keeps the logo, the mode, Capture and Save, and moves the rest into a menu; see TaskBar.
+.sv-task-bar.sv-folded {
+  position: relative;
+  overflow: visible;
+
+  .ff-button {
+    padding: 4px 12px;
+    min-height: 44px;
+  }
+  // On a phone, Capture and Save show their icons only.
+  @media (max-width: 480px) {
+    > .ff-group > .ff-button .ff-text {
+      display: none;
+    }
+  }
+
+  .sv-task-menu {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    z-index: 1000;
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    max-width: 100vw;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    padding: 4px 0;
+    background-color: common.$color-background-dark;
+    border: 1px solid common.$color-background-darker;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+
+    .ff-button {
+      justify-content: flex-start;
+      gap: 10px;
+      font-size: 15px;
+
+      .ff-icon { width: 22px; }
+    }
+    .sv-menu-divider {
+      height: 1px;
+      margin: 4px 0;
+      background-color: common.$color-background-light;
+    }
   }
 }
 
