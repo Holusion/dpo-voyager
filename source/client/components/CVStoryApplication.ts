@@ -164,6 +164,27 @@ export default class CVStoryApplication extends Component
     }
 
     /**
+     * Tells that a save was merged with somebody else's changes, and how many of theirs it replaced: they changed
+     * the same things differently. The server counts those in `Merge-Conflicts`, if it does.
+     */
+    protected getMergedMessage(response: Response, assetPath: string): string
+    {
+        const replaced = parseInt(response.headers.get("Merge-Conflicts") ?? "", 10);
+        if (replaced > 0) {
+            return this.language.getUILocalizedString({
+                key: "save.merged.replaced",
+                text: "Somebody else changed '{0}' while you were editing it. {1} of your changes replaced theirs. Load the merged version now?",
+                args: [assetPath, String(replaced)],
+            });
+        }
+        return this.language.getUILocalizedString({
+            key: "save.merged",
+            text: "Somebody else changed '{0}' while you were editing it. Load the merged version now?",
+            args: [assetPath],
+        });
+    }
+
+    /**
      * Reports what the server did with a document we just saved. `205 Reset Content` means what
      * is stored is our changes combined with somebody else's, so the scene on screen is stale.
      */
@@ -177,11 +198,7 @@ export default class CVStoryApplication extends Component
         }
 
         return MessageBox.show(this.language.getUILocalizedString("Scene merged"),
-            this.language.getUILocalizedString({
-                key: "save.merged",
-                text: "Somebody else changed '{0}' while you were editing it. Load the merged version now?",
-                args: [assetPath],
-            }),
+            this.getMergedMessage(response, assetPath),
             "warning", "yes-no")
         .then(result => {
             if (!result.ok) {
