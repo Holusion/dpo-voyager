@@ -21,7 +21,7 @@ import { downloadZip } from "client-zip";
 import Component, { Node, types } from "@ff/graph/Component";
 
 import Notification from "@ff/ui/Notification";
-import MessageBox from "@ff/ui/MessageBox";
+import { showMessageBox } from "../ui/MessageBox";
 
 import CVAssetManager from "./CVAssetManager";
 import CVAssetReader from "./CVAssetReader";
@@ -176,7 +176,7 @@ export default class CVStoryApplication extends Component
             return Promise.resolve();
         }
 
-        return MessageBox.show(this.language.getUILocalizedString("Scene merged"),
+        return showMessageBox(this.language.getUILocalizedString("Scene merged"),
             this.language.getUILocalizedString({
                 key: "save.merged",
                 text: "Somebody else changed '{0}' while you were editing it. Load the merged version now?",
@@ -208,7 +208,7 @@ export default class CVStoryApplication extends Component
             return Promise.resolve();
         }
 
-        return MessageBox.show(this.language.getUILocalizedString("Save refused"),
+        return showMessageBox(this.language.getUILocalizedString("Save refused"),
             this.language.getUILocalizedString({
                 key: "save.refused",
                 text: "Somebody else changed '{0}' since you opened it, so nothing was saved. "

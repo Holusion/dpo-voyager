@@ -42,7 +42,7 @@ import contentCss from './editor_css/content.min.css?raw';
 import contentOverrides from './editor_css/overrides.scss?raw';
 
 import Notification from "@ff/ui/Notification";
-import MessageBox from "@ff/ui/MessageBox";
+import { showMessageBox } from "../MessageBox";
 
 import SystemView, { customElement } from "@ff/scene/ui/SystemView";
 
@@ -106,7 +106,7 @@ export default class ArticleEditor extends SystemView
     closeArticle()
     {
         if (tinymce.activeEditor.isDirty() && this._assetPath) {
-            return MessageBox.show("Close Article", "Would you like save your changes?", "warning", "yes-no").then(result => {
+            return showMessageBox("Close Article", "Would you like save your changes?", "warning", "yes-no").then(result => {
                 if (result.ok) {
                     // only close over content that made it to the server
                     return this.writeArticle().then(saved => saved ? this.clearArticle() : undefined);
@@ -201,7 +201,7 @@ export default class ArticleEditor extends SystemView
         this.articleReader.ins.articleId.set();
 
         if (response.status === 205) {
-            return MessageBox.show(this.language.getUILocalizedString("Article merged"),
+            return showMessageBox(this.language.getUILocalizedString("Article merged"),
                 this.language.getUILocalizedString({
                     key: "article.merged",
                     text: "Somebody else changed '{0}' while you were editing it. Your text was "
@@ -229,7 +229,7 @@ export default class ArticleEditor extends SystemView
             return Promise.resolve(false);
         }
 
-        return MessageBox.show(this.language.getUILocalizedString("Save refused"),
+        return showMessageBox(this.language.getUILocalizedString("Save refused"),
             this.language.getUILocalizedString({
                 key: "article.refused",
                 text: "Somebody else changed '{0}' since you opened it, so nothing was saved. "
