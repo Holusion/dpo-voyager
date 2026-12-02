@@ -94,6 +94,7 @@ export default class CVCaptureTask extends CVTask
 
     static readonly text: string = "Capture";
     static readonly icon: string = "camera";
+    static readonly worksInView = true;
 
     protected static readonly ins = {
         take: types.Event("Picture.Take"),

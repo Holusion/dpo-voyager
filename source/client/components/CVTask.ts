@@ -58,6 +58,8 @@ export default class CVTask extends CVNodeObserver
     static readonly icon: string = "fa fa-tasks";
     /** Tasks without a task bar button are started from the panel that offers them. */
     static readonly inTaskBar: boolean = true;
+    /** Tasks done in the 3D view rather than in their panel; a narrow screen shows them the 3D view. */
+    static readonly worksInView: boolean = false;
 
     protected static readonly taskIns = {
     };
@@ -74,6 +76,9 @@ export default class CVTask extends CVNodeObserver
     }
     get inTaskBar() {
         return (this.constructor as typeof CVTask).inTaskBar;
+    }
+    get worksInView() {
+        return (this.constructor as typeof CVTask).worksInView;
     }
     /** The node the task works on, named in the task panel's title. */
     get subject(): NVNode {

@@ -168,6 +168,144 @@ ff-dock-view {
   }
 }
 
+// The side column keeps room for its trees and settings until the screen gets narrow; wider screens give it
+// its share of the layout.
+voyager-story:not(.sv-narrow) .sv-column-side {
+  min-width: 320px;
+}
+
+// A narrow screen, once the task bar folds, shows one column at the full width: the panels, which slide in
+// from the left, or the 3D view with its editors, which slides in from the right. Both stay laid out, so the
+// canvas keeps its size. With room for both, the panels slide in as a drawer and push the 3D view aside.
+// The columns keep their sizes inline, for when the screen widens again. See MainView.updateNarrow.
+$sv-drawer-width: 320px; // MainView.drawerWidth
+$sv-drawer-duration: 300ms;
+$sv-drawer-easing: cubic-bezier(0.4, 0, 0.2, 1);
+
+.sv-view-toggle {
+  display: none;
+}
+
+voyager-story.sv-narrow {
+  ff-dock-view {
+    position: relative;
+    overflow: hidden;
+  }
+  ff-dock-view > ff-dock-strip {
+    position: relative;
+
+    > ff-splitter, > .sv-column-expert {
+      display: none !important;
+    }
+  }
+  .sv-column-side, .sv-column-main {
+    position: absolute;
+    inset: 0;
+    flex: none !important;
+    // Out of sight once slid away.
+    transition: transform $sv-drawer-duration $sv-drawer-easing, visibility 0s linear $sv-drawer-duration;
+  }
+  .sv-column-side {
+    z-index: 1;
+    transform: translateX(-100%);
+    visibility: hidden;
+  }
+  &.sv-show-panels .sv-column-side {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .sv-column-main {
+    transform: none;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  &.sv-show-panels .sv-column-main {
+    transform: translateX(100%);
+    visibility: hidden;
+    transition-delay: 0s, $sv-drawer-duration;
+  }
+
+  // The toggle rides the seam between the panels and the 3D view: at the left edge with the 3D view shown,
+  // at the right edge with the panels. Its two halves are as wide, so the seam sits on the screen's edge.
+  .sv-view-toggle {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    z-index: 10;
+    display: grid;
+    grid-template-columns: 1fr 1px 1fr;
+    align-items: stretch;
+    height: 50px;
+    padding: 0;
+    border: 1px solid common.$color-background-light;
+    border-radius: 15px;
+    corner-shape: bevel;
+    background-color: rgba(common.$color-background-dark, 0.35);
+    backdrop-filter: blur(4px);
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+    color: common.$color-text;
+    cursor: pointer;
+    transform: translate(-50%, -50%);
+    transition: left $sv-drawer-duration $sv-drawer-easing;
+
+    &:focus-visible {
+      outline: 2px solid common.$color-primary;
+      outline-offset: -2px;
+    }
+  }
+  &.sv-show-panels .sv-view-toggle {
+    left: 100%;
+  }
+
+  // The drawer: the 3D view gives the panels their width, and stays in sight.
+  &.sv-drawer {
+    .sv-column-side {
+      right: auto;
+      width: $sv-drawer-width;
+    }
+    .sv-column-main {
+      transition: left $sv-drawer-duration $sv-drawer-easing;
+    }
+    &.sv-show-panels .sv-column-main {
+      left: $sv-drawer-width;
+      transform: none;
+      visibility: visible;
+    }
+    // Inside the screen, only the half that closes the drawer shows.
+    &.sv-show-panels .sv-view-toggle {
+      left: $sv-drawer-width;
+      clip-path: inset(-12px 50% -12px -12px);
+    }
+  }
+  .sv-view-toggle-half {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    width: 25px;
+    padding: 0;
+
+    .ff-icon {
+      height: 20px;
+      fill: common.$color-primary;
+      &[name="close"]{
+        fill: common.$color-icon;
+      }
+    }
+  }
+  .sv-view-toggle-seam {
+    background-color: common.$color-background-light;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sv-column-side, .sv-column-main, .sv-view-toggle {
+      transition-duration: 0s !important;
+      transition-delay: 0s !important;
+    }
+  }
+}
+
 ff-tab-header, ff-dock-panel-header {
   .ff-text {
     display: inline;
