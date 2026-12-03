@@ -35,7 +35,6 @@ import DocumentView, { customElement, html } from "./DocumentView";
 import { showLanguageMenu } from "./LanguageMenu";
 import { EUIElements } from "client/components/CVInterface";
 import CVAssetReader from "client/components/CVAssetReader";
-import { showSplashScreen } from "./SplashScreen";
 import type SceneView from "../SceneView";
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -44,8 +43,11 @@ import type SceneView from "../SceneView";
 export default class ChromeView extends DocumentView
 {
     protected documentProps = new Subscriber("value", this.onUpdate, this);
+    protected introProps = new Subscriber("value", this.onIntroEnabled, this);
     protected titleElement: HTMLDivElement;
     protected helpOpen = false;
+    /** Closes the help while it's open */
+    protected helpClosing: AbortController = null;
     protected assetPath: string = "";
     protected needsSplash: boolean = true;
 
@@ -135,8 +137,10 @@ export default class ChromeView extends DocumentView
         const introText = this.activeDocument.outs.intro.value;
         if(introText) { // TODO: Stop intro pop-up from spawning when setting property in Story
             if(this.needsSplash && introText.length > 0 && setup.viewer.ins.introEnabled.value) {
-                showSplashScreen(this, this.activeDocument.setup.language, introText).then(() => {
-                    (this.getRootNode() as ShadowRoot).getElementById("sv-scene").focus();
+                this.showHelp().then(target => {
+                    if (!target) {
+                        (this.getRootNode() as ShadowRoot).getElementById("sv-scene").focus();
+                    }
                 });
             }
             this.needsSplash = false;
@@ -184,7 +188,7 @@ export default class ChromeView extends DocumentView
                     ${captionsVisible ? html`<ff-button icon="caption" id="main-caption" title=${languageManager.getLocalizedString("Captions")} ?selected=${captionsEnabled} @click=${this.updateCaptions} class="sv-text-icon"></ff-button>` : ""}
                     ${languagesVisible ? html`<ff-button id="language" style=${setup.language.codeString().length > 2 ? "font-size:0.9em"
                          : ""} text=${setup.language.codeString()} title=${languageManager.getLocalizedString("Set Language")} @click=${this.openLanguageMenu} class="sv-text-icon"></ff-button>` : null}
-                    ${helpVisible ? html`<ff-button icon="help" id="main-help" title=${languageManager.getLocalizedString("Help")} ?selected=${false} @click=${this.openHelp} class="sv-text-icon"></ff-button>` : ""}
+                    ${helpVisible ? html`<ff-button icon=${introText ? "intro" : "help"} id="main-help" title=${languageManager.getLocalizedString(introText ? "Introduction" : "Help")} ?selected=${false} @click=${this.openHelp} class="sv-text-icon"></ff-button>` : ""}
                 </div>
             </div>`;
     }
@@ -228,21 +232,50 @@ export default class ChromeView extends DocumentView
                 (this.querySelector("#main-help") as HTMLElement)?.focus();
             }
         });
+        // the introduction is enabled at load by showing it, and disabled by closing it, as the reader is
+        const introEnabled = this.activeDocument.setup.viewer.ins.introEnabled;
+        if (this.activeDocument.outs.intro.value && !introEnabled.value) {
+            introEnabled.setValue(true);
+        }
     }
 
-    /** Shows the help over the blurred scene and title. */
+    /** Enabling the introduction, from the scene's settings, shows it; disabling it closes it. It's shown at load from render(). */
+    protected onIntroEnabled()
+    {
+        const document = this.activeDocument;
+        if (!document?.outs.intro.value || this.needsSplash) {
+            return;
+        }
+        if (document.setup.viewer.ins.introEnabled.value) {
+            if (!this.helpOpen) {
+                this.openHelp();
+            }
+        }
+        else {
+            this.helpClosing?.abort();
+        }
+    }
+
+    /** Shows the help over the blurred scene and title: the help shows the title. */
     protected showHelp() {
         const document = this.activeDocument;
         const sceneView = (this.getRootNode() as ParentNode).querySelector(".sv-scene-view") as SceneView;
         this.setHelpBlur(sceneView, true);
         this.helpOpen = true;
+        this.helpClosing = new AbortController();
         this.requestUpdate();
 
-        return showHelp(this, document)
+        return showHelp(this, document, { signal: this.helpClosing.signal })
             .finally(() => {
                 this.setHelpBlur(sceneView, false);
                 this.helpOpen = false;
+                this.helpClosing = null;
                 this.requestUpdate();
+                // closing the introduction disables it at load, as closing the reader does
+                const introEnabled = document.setup.viewer.ins.introEnabled;
+                if (document.outs.intro.value && introEnabled.value) {
+                    introEnabled.setValue(false);
+                }
             });
     }
 
@@ -273,11 +306,14 @@ export default class ChromeView extends DocumentView
     {
         if (previous) {
             this.documentProps.off();
+            this.introProps.off();
         }
         if (next) {
             const setup = next.setup;
             this.documentProps.on(
                 next.outs.title,
+                // the help button opens the introduction, or the help without one
+                next.outs.intro,
                 next.outs.assetPath,
                 setup.interface.ins.visible,
                 setup.interface.ins.logo,
@@ -288,6 +324,7 @@ export default class ChromeView extends DocumentView
                 setup.tours.outs.tourIndex,
                 setup.tours.outs.ending,
             );
+            this.introProps.on(setup.viewer.ins.introEnabled);
         }
 
         this.requestUpdate();
