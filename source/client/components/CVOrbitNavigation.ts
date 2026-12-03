@@ -31,7 +31,6 @@ import { ENavigationType, TNavigationType, INavigation } from "client/schema/set
 
 import CVScene from "./CVScene";
 import CVAssetManager from "./CVAssetManager";
-import CVARManager from "./CVARManager";
 import CVModel2 from "./CVModel2";
 import { getMeshTransform } from "client/utils/Helpers";
 import PivotMarker from "client/utils/PivotMarker";
@@ -71,6 +70,8 @@ interface IPivotAnimation
     distance: number;
     pivot: Vector3;
 }
+
+let _reducedMotion: MediaQueryList = null;
 
 const _replaceNull = function(vector: number[], replacement: number)
 {
@@ -124,10 +125,11 @@ export default class CVOrbitNavigation extends CObject3D
     private _hasZoomed = false;
     private _isAutoZooming = false;
     private _autoRotationStartTime = null;
-    private _initYOrbit = null;
     private _lastClick: { time: number, x: number, y: number } = null;
     private _pivotAnimation: IPivotAnimation = null;
     private _pivotMarker = new PivotMarker();
+    private _promptStartTime = null;
+    private _promptOffset = 0;
 
     constructor(node: Node, id: string)
     {
@@ -167,9 +169,6 @@ export default class CVOrbitNavigation extends CObject3D
     }
     protected get sceneNode() {
         return this.getSystemComponent(CVScene);
-    }
-    protected get arManager() {  // HACK - need a centralized place to reference shadowRoot of this instance
-        return this.getSystemComponent(CVARManager);
     }
 
     create()
@@ -316,10 +315,6 @@ export default class CVOrbitNavigation extends CObject3D
         if (ins.autoRotation.changed) {
             this._autoRotationStartTime = ins.autoRotation.value ? performance.now() : null;
         }
-        if (ins.promptActive.changed && !this._autoRotationStartTime) {
-            this._initYOrbit = controller.orbit.y;
-            this._autoRotationStartTime = ins.promptActive.value ? performance.now() : null;
-        }
 
         return true;
     }
@@ -342,41 +337,32 @@ export default class CVOrbitNavigation extends CObject3D
         controller.camera = cameraComponent.camera;
 
         const transform = cameraComponent.transform;
+        const prompting = ins.promptActive.value && !ins.autoRotation.value
+            && !(_reducedMotion ??= window.matchMedia("(prefers-reduced-motion: reduce)")).matches;
         const isAnimating = this.updatePivotAnimation();
-        const forceUpdate = this.changed || isAnimating || ins.autoRotation.value || ins.promptActive.value;
+        const forceUpdate = this.changed || isAnimating || ins.autoRotation.value || prompting;
 
-        if ((ins.autoRotation.value || ins.promptActive.value) && this._autoRotationStartTime) {
+        if (prompting) {
+            // idle prompt: sway ±10° around the view, 18 s period, eased in.
+            // The hint (ActionPrompt) is timed in CSS to match.
+            const now = performance.now();
+            const t = (now - (this._promptStartTime ??= now)) * 0.001;
+            const y = controller.orbit.y - this._promptOffset;
+            const target = Math.min(ins.maxOrbit.value[1], Math.max(ins.minOrbit.value[1],
+                y + 10 * (1 - Math.exp(-t / 2)) * Math.sin(t * Math.PI / 9)));
+            this._promptOffset = target - y;
+            controller.orbit.y = target;
+        }
+        else {
+            this._promptStartTime = null;
+            this._promptOffset = 0;
+        }
+
+        if (ins.autoRotation.value && this._autoRotationStartTime) {
             const now = performance.now();
             const delta = (now - this._autoRotationStartTime) * 0.001;
-            if(ins.autoRotation.value) {
-                // auto-rotation function
-                controller.orbit.y += ins.autoRotationSpeed.value * delta;
-                this._autoRotationStartTime = now;
-            }
-            else {
-                const prompt = this.arManager.shadowRoot.getElementById("prompt") as HTMLElement;
-
-                if(prompt) {
-                    // prompt rotation function
-                    const pause = 2.0;
-                    const period = 1.5;
-                    const cycle = 2.0 * period;
-                    const fadeLength = 0.2 * period;
-                    let deltaMod = delta % (cycle + pause);
-                    if(deltaMod > cycle && deltaMod < cycle + pause) {
-                        prompt.style.opacity = deltaMod < cycle + fadeLength ? `${1.0 - ((deltaMod - cycle) / fadeLength)}` : "0.0";
-                        deltaMod = 0.0;
-                    }
-                    else if(deltaMod < fadeLength) {
-                        prompt.style.opacity = deltaMod < fadeLength ? `${deltaMod / fadeLength}` : "1.0";
-                    }
-                    
-                    const promptOffset = Math.sin((deltaMod/period) * Math.PI) * 20.0;
-                    controller.orbit.y = this._initYOrbit + promptOffset;
-            
-                    prompt.style.transform = `translateX(${-4*promptOffset}px)`;
-                }
-            }
+            controller.orbit.y += ins.autoRotationSpeed.value * delta;
+            this._autoRotationStartTime = now;
         }
 
         // in Orbit mode, only panning moves the pivot while updating the camera

@@ -1815,10 +1815,64 @@ $tour-entry-indent: 12px;
 ////////////////////////////////////////////////////////////////////////////////
 // OVERLAYS
 
+// Shown 1-14 s into every 36 s cycle: through each other swing of the 18 s camera sway (CVOrbitNavigation).
 .sv-action-prompt {
-  height: 30px;
-  width: 30px;
-  fill: #fff;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 15%;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0;
+  animation: sv-prompt-hint 36s ease-in-out infinite;
+}
+
+// The swing: a mask twice the hint's width, so sliding it from 0% to 100% carries its bright middle from
+// the right tip to the left tip. The padding keeps the tips inside the mask.
+// It follows the camera sway (CVOrbitNavigation: 18 s sine, starting with the model turning left): one pass
+// per half period, eased like the sine, started half a pass in so it leaves the middle heading left with it.
+.sv-prompt-hint {
+  width: clamp(10rem, 30%, 20rem);
+  padding: 0.75rem 0;
+  filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.35));
+  $mask: linear-gradient(90deg, rgba(0, 0, 0, 0) 35%, #000 50%, rgba(0, 0, 0, 0) 65%) 0 0 / 200% 100% no-repeat;
+  -webkit-mask: $mask;
+  mask: $mask;
+  animation: sv-prompt-arrow 9s ease-in-out -4.5s infinite alternate;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+    -webkit-mask: none;
+    mask: none;
+  }
+}
+
+// "<-->" bent like a ring around the model, seen from slightly above (see ActionPrompt.render).
+.sv-prompt-arrow {
+  display: block;
+  width: 100%;
+  aspect-ratio: 100 / 14;
+  overflow: visible;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+
+  path {
+    vector-effect: non-scaling-stroke; // not inherited: 3px whatever the arc's scale
+  }
+}
+
+@keyframes sv-prompt-arrow {
+  to { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+}
+
+@keyframes sv-prompt-hint {
+  0%, 3%, 39%, 100% { opacity: 0; }
+  6%, 36% { opacity: 1; }
 }
 
 .sv-caption-view {
