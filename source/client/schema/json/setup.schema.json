@@ -38,6 +38,10 @@
                 "annotationsVisible": {
                     "type": "boolean"
                 },
+                "introEnabled": {
+                    "description": "Whether the introduction shows at load. Absent: it does.",
+                    "type": "boolean"
+                },
                 "isWallMountAR": {
                     "type": "boolean"
                 },
