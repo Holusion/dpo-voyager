@@ -17,21 +17,32 @@
 
 import ExplorerPanel from "./ExplorerPanel";
 
-import localStorage from "@ff/browser/localStorage";
+import Subscriber from "@ff/core/Subscriber";
 
 import StoryApplication, { IStoryApplicationProps } from "../../applications/StoryApplication";
 
 import CustomElement, { customElement, html } from "@ff/ui/CustomElement";
 import Icon from "@ff/ui/Icon";
 import DockView, { DockContentRegistry, IDockElementLayout } from "@ff/ui/DockView";
+import DockPanel from "@ff/ui/DockPanel";
+import DockStrip from "@ff/ui/DockStrip";
 
 import HierarchyTreeView from "@ff/scene/ui/HierarchyTreeView";
 
 import NavigatorPanel from "./NavigatorPanel";
-import CVTaskProvider, { ETaskMode, IActiveTaskEvent } from "../../components/CVTaskProvider";
+import CVTaskProvider from "../../components/CVTaskProvider";
+import CVDocumentProvider, { IActiveDocumentEvent } from "../../components/CVDocumentProvider";
+import CVNodeProvider, { IActiveNodeEvent } from "../../components/CVNodeProvider";
+import CVActionsTask from "../../components/CVActionsTask";
 import CVCaptureTask from "../../components/CVCaptureTask";
+import CVCollectionTask from "../../components/CVCollectionTask";
+import CVToursTask from "../../components/CVToursTask";
+import { TaskView } from "../../components/CVTask";
 
 import TaskBar from "./TaskBar";
+import SaveOverlay from "./SaveOverlay";
+import CaptureFeedback from "./CaptureFeedback";
+import ArticleEditor from "./ArticleEditor";
 
 import EditorPanel from "./EditorPanel";
 import TourPanel from "./TourPanel";
@@ -40,7 +51,7 @@ import NotesPanel from "./NotesPanel";
 import ConsolePanel from "./ConsolePanel";
 import InspectorPanel from "./InspectorPanel";
 import AssetPanel from "./AssetPanel";
-import CollectionPanel from "./CollectionPanel";
+import SettingsPanel from "./SettingsPanel";
 
 import "./styles.scss";
 import StatePanel from "./StatePanel";
@@ -70,6 +81,8 @@ Icon.add("spot", html`<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/s
 Icon.add("area", html`<svg viewBox="0 0 640 512" xmlns="http://www.w3.org/2000/svg"><path style="stroke-linecap:round;-inkscape-stroke:none" d="M351.053 207.98a25 25 0 0 0-12.014 4.811l-7.65 5.729a25 25 0 0 0-5.028 34.996 25 25 0 0 0 34.996 5.027l7.65-5.729a25 25 0 0 0 5.028-34.996 25 25 0 0 0-22.982-9.838zm-58.348 43.956a25 25 0 0 0-11.848 5.203L45.99 445.346a25 25 0 0 0-3.877 35.14 25 25 0 0 0 35.143 3.877l234.867-188.207a25 25 0 0 0 3.875-35.142 25 25 0 0 0-23.293-9.078zM131.023 68.966c-7.535 0-12.006 1.996-17.07 6.53-5.064 4.535-11.212 17.475-6.45 28.72a25.003 25.003 0 0 0 .017.036l114 267.99a25.003 25.003 0 0 0 .048.115c.146.338.588 2.384 3.852 6.344 3.264 3.96 12.068 9.254 19.603 9.254h335.891c7.51 0 12.01-1.991 17.082-6.539 5.073-4.548 11.19-17.488 6.438-28.709a25.003 25.003 0 0 0-.014-.037l-114-267.99a25.003 25.003 0 0 0-.018-.04c-.155-.363-.602-2.438-3.883-6.42-3.28-3.98-12.096-9.253-19.605-9.253H131.025zM444.428 104.3l.677 1.59c-.513-.992-.653-1.531-.677-1.59zm-276.313 14.668h282.553l93.154 218.988H261.27zm98.705 232.037c.48.923.597 1.378.623 1.467z"/></svg>`);
 Icon.add("sun", html`<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><path style="stroke:none" d="m10.824 3.745 1.711-1.705c.425-.416 1.82 1.005 1.408 1.42l-1.707 1.702zm2.18 3.247 2.416.004c.595.006.576 1.997-.008 2l-2.41-.004zm-.765 3.833 1.704 1.711c.416.425-1.005 1.82-1.42 1.408l-1.701-1.708zM8.997 13l-.004 2.416c-.006.594-1.997.576-2-.01l.004-2.41zm-3.825-.758-1.72 1.697c-.426.414-1.814-1.013-1.4-1.427l1.715-1.693zM2.992 8.99.578 8.986c-.594-.006-.576-1.997.009-2l2.41.004zm.76-3.818L2.045 3.46c-.416-.424 1.005-1.819 1.42-1.408L5.168 3.76zM11 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0zM7 3V.584C7.005-.01 8.996.004 9 .59V3z"/></svg>`);
 Icon.add("half-sun", html`<svg viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg"><path style=";stroke-width:50;stroke-linecap:round;stroke-linejoin:round" d="M.588 9.16h14.84c.212 0 .384.172.384.385v1.124a.384.384 0 0 1-.385.385H.588a.384.384 0 0 1-.384-.385V9.545c0-.213.171-.385.384-.385zM8 .145c-.499-.003-.998.142-1 .439V3h2V.59C8.998.297 8.499.147 8 .145zm4.734 1.82a.274.274 0 0 0-.199.074l-1.71 1.707 1.411 1.416 1.707-1.701c.36-.364-.663-1.497-1.209-1.496zm-9.464.012C2.725 1.974 1.68 3.09 2.045 3.46l1.707 1.71L5.168 3.76 3.467 2.053a.272.272 0 0 0-.197-.076zM8 5a2.997 2.997 0 0 0-2.988 2.785h5.976A2.997 2.997 0 0 0 8 5zM.586 6.986c-.253.002-.4.375-.438.8h2.846l.002-.796zm12.418.006v.793h2.848c-.034-.419-.177-.786-.432-.789z"/></svg>`);
+Icon.add("chevron-left", html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><path d="M34.52 239.03L228.87 44.69c9.37-9.37 24.57-9.37 33.94 0l22.67 22.67c9.36 9.36 9.37 24.52.04 33.9L131.49 256l154.02 154.75c9.34 9.38 9.32 24.54-.04 33.9l-22.67 22.67c-9.37 9.37-24.57 9.37-33.94 0L34.52 272.97c-9.37-9.37-9.37-24.57 0-33.94z"/></svg>`);
+Icon.add("chevron-right", html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 512"><path d="M285.476 272.971L91.132 467.314c-9.373 9.373-24.569 9.373-33.941 0l-22.667-22.667c-9.357-9.357-9.375-24.522-.04-33.901L188.505 256 34.484 101.255c-9.335-9.379-9.317-24.544.04-33.901l22.667-22.667c9.373-9.373 24.569-9.373 33.941 0L285.475 239.03c9.373 9.372 9.373 24.568.001 33.941z"/></svg>`);
 Icon.add("record", html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="M50 10A40 40 0 1 0 50 90A40 40 0 1 0 50 10Z M50 18A32 32 0 1 1 50 82A32 32 0 1 1 50 18Z M50 30A20 20 0 1 1 50 70A20 20 0 1 1 50 30Z" fill-rule="evenodd" /></svg>`);
 //Icon.add("lock", html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><g transform="translate(0.000000,500.000000) scale(0.040000,-0.040000)"><path d="M5610 11999 c-1096 -88 -1924 -626 -2375 -1544 -80 -162 -155 -347 -155 -380 0 -8 -4 -15 -8 -15 -4 0 -8 -8 -9 -17 -1 -19 -6 -38 -16 -63 -17 -47 -78 -287 -91 -360 -3 -19 -8 -46 -11 -59 -2 -14 -7 -47 -10 -74 -3 -28 -8 -53 -10 -56 -8 -13 -24 -189 -28 -313 -1 -27 -5 -48 -10 -48 -4 0 -3 -9 3 -20 8 -14 8 -20 0 -20 -7 0 -8 -6 -1 -19 6 -10 8 -21 5 -24 -3 -3 -5 -392 -4 -865 l1 -860 -26 -20 c-14 -11 -69 -30 -123 -43 -159 -36 -266 -74 -364 -128 -109 -60 -149 -91 -240 -183 -206 -208 -334 -560 -353 -968 -5 -99 -4 -3022 1 -3125 8 -175 28 -319 46 -343 7 -8 7 -12 -1 -12 -7 0 -9 -5 -4 -13 4 -6 8 -16 9 -22 1 -5 11 -34 23 -62 11 -29 17 -53 13 -53 -4 0 -2 -4 3 -8 10 -7 37 -61 37 -72 0 -3 6 -12 14 -21 8 -9 12 -18 9 -21 -3 -3 6 -17 20 -32 13 -14 25 -29 25 -31 0 -14 84 -117 122 -150 24 -21 34 -32 23 -24 -18 13 -19 13 -6 -3 7 -10 17 -18 22 -18 5 0 17 -8 27 -17 39 -37 67 -57 121 -86 175 -94 267 -121 521 -153 111 -13 461 -15 3121 -14 3106 0 3123 0 3314 39 221 45 397 134 531 270 161 162 238 342 269 626 12 107 15 407 15 1696 0 862 -2 1573 -4 1580 -3 8 -7 63 -10 122 -4 60 -8 112 -10 116 -3 4 -7 27 -10 51 -17 143 -76 342 -137 463 -30 57 -107 176 -138 211 -62 69 -159 160 -174 164 -13 3 -37 30 -38 44 0 7 -4 4 -8 -7 -8 -19 -8 -19 -15 3 -5 14 -13 21 -21 18 -8 -3 -19 2 -25 10 -7 8 -19 14 -26 14 -8 0 -14 5 -14 10 0 6 -7 10 -15 10 -8 0 -15 5 -15 10 0 6 -9 10 -20 10 -11 0 -20 5 -20 11 0 5 -4 7 -10 4 -5 -3 -10 -1 -10 5 0 6 -4 8 -10 5 -5 -3 -10 -2 -10 4 0 5 -8 8 -17 6 -10 -1 -30 4 -45 11 -15 8 -31 13 -35 13 -4 -1 -16 1 -25 4 -46 18 -54 20 -69 23 -9 2 -27 8 -40 13 -13 5 -27 8 -30 7 -4 0 -17 8 -30 19 -14 13 -20 14 -15 5 4 -8 -4 -2 -18 13 l-26 28 0 847 c-1 466 -3 883 -5 927 -7 117 -14 206 -19 240 -3 24 -26 169 -40 255 -21 125 -30 170 -36 170 -4 0 -6 10 -5 23 1 12 -1 27 -5 32 -5 6 -11 24 -13 40 -9 46 -14 68 -25 96 -6 15 -8 29 -6 32 3 3 -2 22 -10 42 -9 21 -16 47 -16 59 0 16 -2 18 -9 7 -7 -10 -11 -1 -16 32 -4 26 -12 47 -17 47 -6 0 -8 9 -5 20 3 11 1 20 -4 20 -5 0 -9 7 -9 15 0 8 -4 15 -10 15 -5 0 -6 7 -3 17 5 11 3 14 -6 8 -10 -6 -11 -2 -6 15 5 17 4 21 -5 15 -8 -5 -11 -4 -6 3 7 11 -28 93 -96 227 -22 44 -55 107 -71 140 -17 33 -34 62 -38 65 -3 3 -16 25 -29 49 -12 24 -26 49 -31 55 -30 36 -84 113 -105 149 -13 23 -24 38 -24 34 0 -4 -6 -2 -14 5 -8 7 -12 16 -9 20 2 4 -7 19 -21 33 -15 14 -26 31 -26 37 0 6 -3 8 -7 5 -3 -4 -13 2 -20 13 -8 11 -19 18 -24 15 -5 -4 -9 2 -9 12 0 11 -20 39 -45 63 -24 24 -42 47 -39 52 3 4 -4 8 -15 8 -11 0 -22 9 -26 20 -3 11 -13 20 -21 20 -8 0 -14 7 -14 15 0 8 -7 15 -16 15 -8 0 -12 5 -9 10 3 6 -1 10 -9 10 -9 0 -16 5 -16 11 0 5 -3 8 -7 6 -5 -3 -14 1 -21 9 -7 8 -9 14 -5 14 4 1 -4 8 -19 16 -16 8 -28 19 -28 24 0 6 -7 10 -15 10 -8 0 -15 5 -15 10 0 6 -5 10 -10 10 -6 0 -21 11 -34 25 -13 14 -26 25 -30 25 -7 0 -67 41 -76 51 -3 3 -19 13 -37 22 -17 9 -37 22 -45 29 -18 17 -59 42 -143 85 -38 19 -73 40 -76 45 -3 5 -9 9 -12 9 -4 0 -26 8 -49 18 -374 158 -665 229 -1072 261 -150 12 -504 11 -656 -1z m475 -1214 c103 -10 140 -15 240 -31 90 -15 283 -67 314 -85 17 -9 74 -31 79 -30 10 4 273 -148 292 -170 3 -3 23 -18 44 -35 22 -16 49 -38 60 -49 12 -11 35 -31 51 -43 17 -13 23 -21 15 -17 -8 4 -1 -6 16 -22 27 -24 98 -107 157 -184 10 -13 27 -40 38 -59 11 -19 28 -48 39 -65 19 -30 73 -126 75 -135 1 -3 10 -23 20 -45 10 -22 18 -43 17 -47 -1 -5 2 -8 6 -8 5 0 9 -6 10 -12 2 -29 29 -88 37 -81 4 5 5 3 1 -4 -4 -7 7 -50 23 -97 16 -46 27 -87 24 -90 -3 -3 0 -12 7 -21 7 -9 10 -18 7 -22 -4 -3 -2 -12 4 -20 9 -10 8 -13 -2 -13 -9 -1 -8 -5 5 -15 11 -8 15 -15 8 -15 -8 0 -9 -7 -1 -27 6 -16 12 -37 14 -48 8 -49 27 -203 29 -230 0 -16 5 -33 11 -37 7 -5 6 -8 0 -8 -6 0 -11 -9 -11 -20 0 -11 4 -20 9 -20 5 0 4 -6 -2 -14 -9 -11 -9 -15 1 -20 10 -5 10 -7 1 -12 -19 -8 -16 -24 5 -24 10 0 13 -3 6 -8 -16 -10 -18 -222 -3 -222 8 0 9 -4 0 -13 -8 -10 -12 -215 -13 -707 l-3 -694 -34 -20 c-34 -20 -56 -20 -1717 -24 -1216 -3 -1683 -1 -1688 7 -4 6 -22 11 -40 11 -69 0 -65 -59 -66 905 -1 479 -1 872 0 875 1 3 3 32 5 65 4 65 10 117 26 210 6 33 12 71 13 85 2 14 6 32 10 41 4 9 8 27 10 41 1 13 5 28 8 33 3 6 9 28 13 50 8 42 47 159 71 212 8 17 14 34 14 39 0 33 188 356 247 424 36 42 197 200 239 235 110 93 398 240 507 259 7 1 28 7 47 14 58 19 273 52 382 58 57 4 104 7 105 8 4 3 156 -3 218 -9z"/></g></svg>`);
 //Icon.add("unlock", html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 1235"><g transform="translate(0.000000,1235.000000) scale(0.100000,-0.100000)"><path d="M9250 12340 c-529 -51 -983 -199 -1432 -468 -528 -316 -983 -818 -1249 -1378 -123 -258 -213 -532 -264 -801 -51 -269 -49 -174 -52 -2000 l-4 -1703 -3109 0 c-2813 0 -3110 -1 -3124 -16 -15 -14 -16 -298 -16 -2979 0 -2681 1 -2965 16 -2979 14 -15 377 -16 3850 -16 2625 0 3841 3 3855 10 19 11 19 55 19 2985 0 2930 0 2974 -19 2985 -12 6 -123 10 -291 10 l-271 0 4 1683 c3 1680 3 1682 25 1795 54 282 119 472 236 698 311 598 860 1033 1510 1199 216 55 342 69 591 69 161 0 251 -4 335 -17 410 -64 772 -214 1098 -459 111 -84 332 -299 416 -406 262 -333 418 -693 492 -1132 17 -96 18 -218 21 -1477 l4 -1373 455 0 455 0 -4 1398 c-3 1366 -4 1400 -25 1537 -28 189 -46 275 -82 413 -286 1072 -1090 1924 -2137 2266 -218 71 -373 106 -629 141 -131 18 -542 27 -674 15z"/></g></svg>`);
@@ -77,26 +90,44 @@ Icon.add("record", html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100
 
 ////////////////////////////////////////////////////////////////////////////////
 
-interface IUIState
-{
-    regularLayout: IDockElementLayout;
-    expertLayout: IDockElementLayout;
-    expertMode: boolean;
-}
+/** Editors for the active task, shown below the explorer. */
+type EditorId = "article-editor" | "tour-editor" | "state-editor" | "notes";
 
 @customElement("voyager-story")
 export default class MainView extends CustomElement
 {
-    static readonly stateKey: string = "main-view-2";
+    protected static readonly editors: EditorId[] = [ "article-editor", "tour-editor", "state-editor", "notes" ];
 
     protected application: StoryApplication;
     protected dockView: DockView;
 
     protected registry: DockContentRegistry;
-    protected state: IUIState;
+    protected panels = new Map<string, DockPanel>();
+    /** The tab texts of the layout, in English. */
+    protected tabTexts = new Map<string, string>();
+
+    private layoutReady = false;
+    private slideEditors = false;
+    private editor: EditorId = null;
+    private assetsView: TaskView = null;
+    private captureFeedback = new CaptureFeedback(() => this.getContent<ExplorerPanel>("explorer").viewport);
+    private documentSubscriber = new Subscriber("value", this.updatePanels, this);
+    private taskSubscriber = new Subscriber("value", this.updatePanels, this);
+    private languageSubscriber = new Subscriber("value", this.translateTabs, this);
+    /** Once the task bar folds, the panels and the 3D view take the whole width in turn,
+     * or the panels a drawer beside the 3D view where there is room for both. */
+    private narrow = false;
+    private showPanels = false;
+    private viewToggle: HTMLButtonElement = null;
 
     protected get taskProvider() {
         return this.application.system.getMainComponent(CVTaskProvider);
+    }
+    protected get nodeProvider() {
+        return this.application.system.getMainComponent(CVNodeProvider);
+    }
+    protected get documentProvider() {
+        return this.application.system.getMainComponent(CVDocumentProvider);
     }
 
     get app() {
@@ -106,7 +137,6 @@ export default class MainView extends CustomElement
     constructor(application?: StoryApplication)
     {
         super();
-        this.onUnload = this.onUnload.bind(this);
 
         if (application) {
             this.application = application;
@@ -142,7 +172,6 @@ export default class MainView extends CustomElement
 
         const taskProvider = system.components.get(CVTaskProvider);
         taskProvider.ins.mode.on("value", this.onTaskMode, this);
-        taskProvider.on<IActiveTaskEvent>("active-component", this.onTask, this);
 
         const registry = this.registry = new Map();
         const explorer = this.application.explorer;
@@ -157,15 +186,22 @@ export default class MainView extends CustomElement
         registry.set("inspector", () => new InspectorPanel(system));
         registry.set("assets", () => new AssetPanel(system));
         registry.set("article-editor", () => new EditorPanel(system));
-        registry.set("collection", () => new CollectionPanel(system));
+        registry.set("settings", () => new SettingsPanel(system));
+        registry.set("derivatives", () => this.createElement("div"));
 
-        const reset = new URL(window.location.href).searchParams.get("reset") !== null;
-        const state = reset ? null : localStorage.get("voyager-story", MainView.stateKey);
-
-        this.state = state || {
-            regularLayout: MainView.regularLayout,
-            expertLayout: MainView.expertLayout,
-        };
+        this.addEventListener(DockView.changeEvent, this.updateContext);
+        this.addEventListener(ArticleEditor.changeEvent, this.updatePanels);
+        this.addEventListener(TaskBar.foldEvent, (event: CustomEvent<boolean>) => {
+            this.narrow = event.detail;
+            this.updateNarrow();
+        });
+        this.onResize = this.onResize.bind(this);
+        this.addEventListener("sv-toggle-tours", event => {
+            if (this.taskProvider.activeComponent instanceof CVToursTask) {
+                event.preventDefault();
+                this.taskProvider.activeComponent = null;
+            }
+        });
     }
 
     protected firstConnected()
@@ -178,122 +214,296 @@ export default class MainView extends CustomElement
         this.appendElement(new TaskBar(this.application.system));
 
         this.dockView = this.appendElement(DockView);
-        this.restoreLayout();
+        this.dockView.setLayout(MainView.layout, this.registry);
 
-        window.addEventListener("beforeunload", this.onUnload);
+        const panels = Array.from(this.dockView.getElementsByTagName(DockPanel.tagName)) as DockPanel[];
+        panels.forEach(panel => {
+            const { contentId, text } = panel.getLayout();
+            this.panels.set(contentId, panel);
+            this.tabTexts.set(contentId, text);
+        });
+        this.getContent<HTMLElement>("derivatives").classList.add("sv-panel", "sv-panel-content");
+
+        // The explorer takes the space the side columns and the editors leave.
+        this.getColumn("navigator").style.flexGrow = "0";
+        this.getColumn("hierarchy").style.flexGrow = "0";
+        this.getColumn("navigator").classList.add("sv-column-side");
+        this.getColumn("explorer").classList.add("sv-column-main");
+        this.getColumn("hierarchy").classList.add("sv-column-expert");
+        const editors = this.panels.get("article-editor").parentStack;
+        editors.style.flexGrow = "0";
+        // The explorer and the editors have their own headers; the task picks the editor.
+        editors.classList.add("sv-dock-untabbed");
+        this.panels.get("explorer").parentStack.classList.add("sv-dock-untabbed");
+        editors.addEventListener("transitionend", event => {
+            if (event.target === editors && event.propertyName === "flex-basis") {
+                editors.classList.remove("sv-dock-sliding");
+                window.dispatchEvent(new Event("resize"));
+            }
+        });
+
+        // On a narrow screen, the panels slide in from the left and push the 3D view out to the right, or aside
+        // on a screen with room for both. The toggle rides the seam between them: its half on the panels' side
+        // takes them away, its half on the 3D view's side brings them. At the screen's edge, only one shows.
+        const toggle = this.viewToggle = this.dockView.appendElement("button");
+        toggle.type = "button";
+        toggle.classList.add("sv-view-toggle");
+        toggle.innerHTML = `<span class="sv-view-toggle-half"><ff-icon class="sv-view-toggle-back" name="cube"></ff-icon></span>`
+            + `<span class="sv-view-toggle-seam"></span>`
+            + `<span class="sv-view-toggle-half"><ff-icon name="cog"></ff-icon></span>`;
+        toggle.addEventListener("click", () => {
+            this.showPanels = !this.showPanels;
+            this.updateNarrow();
+        });
+
+        this.appendElement(new SaveOverlay(this.application.system));
+
+        // Strips set their sizes from their first layout: everything must be visible until then.
+        const strips = Array.from(this.dockView.getElementsByTagName(DockStrip.tagName)) as DockStrip[];
+        Promise.all(strips.map(strip => strip.updateComplete)).then(() => {
+            this.layoutReady = true;
+            // The strips measured their columns against their content, which on a narrow screen is wider than
+            // the layout's share of it: the columns take the layout's sizes for when the screen widens.
+            const columns = MainView.layout.type === "strip" ? MainView.layout.elements : [];
+            [ "navigator", "explorer", "hierarchy" ].forEach((id, index) => this.getColumn(id).size = columns[index].size);
+            this.updatePanels();
+            this.updateNarrow();
+            this.slideEditors = true;
+        });
+    }
+
+    protected connected()
+    {
+        const document = this.documentProvider.activeComponent;
+        this.onActiveDocument({ previous: null, next: document } as IActiveDocumentEvent);
+        this.documentProvider.on<IActiveDocumentEvent>("active-component", this.onActiveDocument, this);
+        this.nodeProvider.on<IActiveNodeEvent>("active-node", this.onActiveNode, this);
+        this.taskProvider.on("active-component", this.onTask, this);
+        this.taskProvider.on("scoped-components", this.updatePanels, this);
+        window.addEventListener("resize", this.onResize);
     }
 
     protected disconnected()
     {
-        this.storeLayout();
-        localStorage.set("voyager-story", MainView.stateKey, this.state);
+        this.documentProvider.off<IActiveDocumentEvent>("active-component", this.onActiveDocument, this);
+        this.nodeProvider.off<IActiveNodeEvent>("active-node", this.onActiveNode, this);
+        this.taskProvider.off("active-component", this.onTask, this);
+        this.taskProvider.off("scoped-components", this.updatePanels, this);
+        window.removeEventListener("resize", this.onResize);
+        this.taskProvider.assetsPanelActive = false;
+        this.captureFeedback.attach(null);
+        this.documentSubscriber.off();
+        this.taskSubscriber.off();
+        this.languageSubscriber.off();
     }
 
-    protected onUnload()
+    protected onTaskMode()
     {
-        this.storeLayout();
-        localStorage.set("voyager-story", MainView.stateKey, this.state);
+        this.getContent<AssetPanel>("assets")?.requestUpdate();
+        this.updatePanels();
+        this.selectContext("settings");
     }
 
-    protected onTaskMode(mode: ETaskMode)
+    protected onActiveDocument(event: IActiveDocumentEvent)
     {
-        this.storeLayout();
-        this.restoreLayout();
+        this.documentSubscriber.off();
+        this.languageSubscriber.off();
+        if (event.next) {
+            this.documentSubscriber.on(event.next.setup.tours.ins.enabled, event.next.setup.tours.outs.tourIndex);
+            this.languageSubscriber.on(event.next.setup.language.outs.uiLanguage);
+        }
+        this.updatePanels();
+        this.translateTabs();
     }
 
-    protected onTask(event: IActiveTaskEvent)
+    /** Tabs follow the interface language. */
+    protected translateTabs()
     {
+        const language = this.documentProvider.activeComponent?.setup.language;
+        this.tabTexts.forEach((text, id) => {
+            this.panels.get(id).text = language ? language.getUILocalizedString(text) : text;
+        });
+        this.updateNarrow();
+    }
+
+    protected onActiveNode(event: IActiveNodeEvent)
+    {
+        this.updatePanels();
+        if (!event.next?.model && this.panels.get("derivatives")?.header.active) {
+            this.selectContext(this.taskProvider.activeComponent ? "task" : "settings");
+        }
+    }
+
+    protected onTask()
+    {
+        const task = this.taskProvider.activeComponent;
+        this.captureFeedback.attach(task instanceof CVCaptureTask ? task : null);
+        this.taskSubscriber.off();
+        if (task instanceof CVCollectionTask) {
+            this.taskSubscriber.on(task.ins.showNotes);
+        }
+        else if (task instanceof CVActionsTask) {
+            this.taskSubscriber.on(task.outs.editsState);
+        }
+        this.updatePanels();
+        this.selectContext(task ? "task" : "settings");
+        // On a narrow screen, a task starts where it is done: in its panel, or in the 3D view, which stays in
+        // sight beside the drawer.
+        const showPanels = task?.worksInView ? this.showPanels && this.classList.contains("sv-drawer") : true;
+        if (task && this.narrow && showPanels !== this.showPanels) {
+            this.showPanels = showPanels;
+            this.updateNarrow();
+        }
+    }
+
+    /** Shows the panels that apply to the active task, the selection and the mode. */
+    protected updatePanels()
+    {
+        if (!this.layoutReady) {
+            return;
+        }
+
+        const tasks = this.taskProvider;
+        const assetsTask = tasks.assetsTask;
+        if (this.assetsView?.task !== assetsTask) {
+            this.assetsView = assetsTask ? assetsTask.createView() : null;
+            const content = this.getContent<HTMLElement>("derivatives");
+            content.textContent = "";
+            if (this.assetsView) {
+                content.appendChild(this.assetsView);
+            }
+        }
+        this.panels.get("derivatives").available = !!assetsTask && !!this.nodeProvider.activeNode?.model;
+        const task = tasks.activeComponent;
+        this.panels.get("task").available = !!task;
+        this.panels.get("task").icon = task ? task.icon : "";
+
+        const editor = this.getEditor();
+        MainView.editors.forEach(id => this.panels.get(id).available = id === editor);
+        // An editor comes forward when it gets work.
+        if (editor && editor !== this.editor) {
+            this.panels.get(editor).activatePanel();
+        }
+        const editorShown = !!editor !== !!this.editor;
+        this.editor = editor;
+        this.showEditors(!!editor);
+        if (editorShown) {
+            this.updateNarrow();
+        }
+
+        const inspection = this.getColumn("hierarchy");
+        if (inspection.classList.contains("sv-dock-hidden") === tasks.expertMode) {
+            inspection.classList.toggle("sv-dock-hidden", !tasks.expertMode);
+            inspection.previousElementSibling.classList.toggle("sv-dock-hidden", !tasks.expertMode);
+            window.dispatchEvent(new Event("resize"));
+        }
+    }
+
+    /** A narrow screen may gain or lose the room for the drawer. */
+    protected onResize()
+    {
+        if (this.narrow && this.layoutReady
+            && this.classList.contains("sv-drawer") !== this.dockView.clientWidth >= 2 * MainView.drawerWidth) {
+            this.updateNarrow();
+        }
+    }
+
+    /** Lays out a narrow screen as one column: the panels or the 3D view with its editors; see styles.scss. */
+    protected updateNarrow()
+    {
+        // Strips set their sizes from their first layout, which must see every column.
+        if (!this.layoutReady) {
+            return;
+        }
+        const narrow = this.narrow;
+        const drawer = narrow && this.dockView.clientWidth >= 2 * MainView.drawerWidth;
+        const wasNarrow = this.classList.contains("sv-narrow");
+        this.classList.toggle("sv-narrow", narrow);
+        this.classList.toggle("sv-drawer", drawer);
+        this.classList.toggle("sv-show-panels", narrow && this.showPanels);
+        // Both columns stay laid out, so the 3D view keeps its size; the one out of sight must not take focus.
+        this.getColumn("navigator").toggleAttribute("inert", narrow && !this.showPanels);
+        this.getColumn("explorer").toggleAttribute("inert", narrow && !drawer && this.showPanels);
+
+        // Beside the drawer, the 3D view stays: the toggle closes the drawer rather than bringing the view back.
+        // Otherwise it tells whether an editor waits with the 3D view.
+        this.viewToggle.querySelector(".sv-view-toggle-back").setAttribute("name", drawer ? "close" : this.editor ? "pen" : "cube");
+        const language = this.documentProvider.activeComponent?.setup.language;
+        const label = !this.showPanels ? "Show the settings" : drawer ? "Close the settings"
+            : this.editor ? "Show the 3D view and the editor" : "Show the 3D view";
+        this.viewToggle.setAttribute("aria-label", language ? language.getUILocalizedString(label) : label);
+        this.viewToggle.title = this.viewToggle.getAttribute("aria-label");
+
+        if (narrow !== wasNarrow) {
+            window.dispatchEvent(new Event("resize"));
+        }
+    }
+
+    /** The editor the active task works with; task editors come before an open article. */
+    protected getEditor(): EditorId
+    {
+        const task = this.taskProvider.activeComponent;
+        const tours = this.documentProvider.activeComponent?.setup.tours;
+        if (task instanceof CVToursTask && tours?.ins.enabled.value && tours.activeTour) {
+            return "tour-editor";
+        }
+        if (task instanceof CVCollectionTask && task.ins.showNotes.value) {
+            return "notes";
+        }
+        if (task instanceof CVActionsTask && task.outs.editsState.value) {
+            return "state-editor";
+        }
+        return this.getContent<EditorPanel>("article-editor").editor.hasArticle ? "article-editor" : null;
+    }
+
+    /** The editors slide in below the explorer when there is one to show, and away when there is none. */
+    protected showEditors(show: boolean)
+    {
+        const editors = this.panels.get("article-editor").parentStack;
+        if (editors.classList.contains("sv-dock-collapsed") !== show) {
+            return;
+        }
+        if (this.slideEditors) {
+            editors.classList.add("sv-dock-sliding");
+        }
+        editors.classList.toggle("sv-dock-collapsed", !show);
+        editors.toggleAttribute("inert", !show);
+        editors.previousElementSibling.classList.toggle("sv-dock-hidden", !show);
+        window.dispatchEvent(new Event("resize"));
+    }
+
+    protected selectContext(id: "settings" | "derivatives" | "task")
+    {
+        if (this.layoutReady) {
+            this.panels.get(id).activatePanel();
+            this.updateContext();
+        }
+    }
+
+    /** The Assets tab runs the Assets task while it shows. */
+    protected updateContext()
+    {
+        const assets = !!this.panels.get("derivatives")?.header.active;
+        this.taskProvider.assetsPanelActive = assets;
         // Capture overlays the thumbnail crop box on the viewport; see styles.scss.
-        this.classList.toggle("sv-capture-active", event.next instanceof CVCaptureTask);
+        this.classList.toggle("sv-capture-active", !assets && this.taskProvider.activeComponent instanceof CVCaptureTask);
     }
 
-    protected storeLayout()
+    protected getContent<T extends Element>(id: string): T
     {
-        const state = this.state;
-        const expertMode = this.taskProvider.expertMode;
-
-        if (expertMode) {
-            state.expertLayout = this.dockView.getLayout();
-        }
-        else {
-            state.regularLayout = this.dockView.getLayout();
-        }
+        return this.panels.get(id)?.firstElementChild as T;
     }
 
-    protected restoreLayout()
+    /** The strip holding the given panel's stack. */
+    protected getColumn(id: string)
     {
-        const state = this.state;
-        const expertMode = this.taskProvider.expertMode;
-
-        this.dockView.setLayout(expertMode ? state.expertLayout : state.regularLayout, this.registry);
-        this.dockView.setPanelsMovable(true)
+        return this.panels.get(id).parentStack.parentElement as DockStrip;
     }
 
-    protected static readonly regularLayout: IDockElementLayout = {
-        type: "strip",
-        direction: "horizontal",
-        size: 1,
-        elements: [{
-            type: "strip",
-            direction: "vertical",
-            size: 0.22,
-            elements: [{
-                type: "stack",
-                size: 0.35,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "navigator",
-                    text: "Navigator"
-                }, {
-                    contentId: "assets",
-                    text: "Media"
-                }, {
-                    contentId: "collection",
-                    text: "Collection"
-                }]
-            }, {
-                type: "stack",
-                size: 0.65,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "task",
-                    text: "Task"
-                }]
-            }]
-        }, {
-            type: "strip",
-            direction: "vertical",
-            size: 0.78,
-            elements: [{
-                type: "stack",
-                size: 0.75,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "explorer",
-                    text: "Explorer"
-                }]
-            }, {
-                type: "stack",
-                size: 0.25,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "article-editor",
-                    text: "Article Editor"
-                }, {
-                    contentId: "tour-editor",
-                    text: "Tour Editor"
-                }, {
-                    contentId: "state-editor",
-                    text: "State Editor"
-                }, {
-                    contentId: "notes",
-                    text: "Note Editor"
-                }]
-            }]
-        }]
-    };
+    /** The width of the panels' drawer beside the 3D view; see styles.scss. */
+    protected static readonly drawerWidth = 320;
 
-    protected static readonly expertLayout: IDockElementLayout = {
+    protected static readonly layout: IDockElementLayout = {
         type: "strip",
         direction: "horizontal",
         size: 1,
@@ -311,15 +521,20 @@ export default class MainView extends CustomElement
                 }, {
                     contentId: "assets",
                     text: "Media"
-                }, {
-                    contentId: "collection",
-                    text: "Collection"
                 }]
             }, {
                 type: "stack",
                 size: 0.7,
                 activePanelIndex: 0,
                 panels: [{
+                    contentId: "settings",
+                    text: "Settings",
+                    icon: "eye"
+                }, {
+                    contentId: "derivatives",
+                    text: "Assets",
+                    icon: "hierarchy"
+                }, {
                     contentId: "task",
                     text: "Task"
                 }]
@@ -330,7 +545,7 @@ export default class MainView extends CustomElement
             size: 0.6,
             elements: [{
                 type: "stack",
-                size: 0.8,
+                size: 0.7,
                 activePanelIndex: 0,
                 panels: [{
                     contentId: "explorer",
@@ -338,7 +553,7 @@ export default class MainView extends CustomElement
                 }]
             }, {
                 type: "stack",
-                size: 0.2,
+                size: 0.3,
                 activePanelIndex: 0,
                 panels: [{
                     contentId: "article-editor",
@@ -352,9 +567,6 @@ export default class MainView extends CustomElement
                 }, {
                     contentId: "notes",
                     text: "Note Editor"
-                }, {
-                    contentId: "console",
-                    text: "Console"
                 }]
             }]
         }, {
@@ -376,6 +588,9 @@ export default class MainView extends CustomElement
                 panels: [{
                     contentId: "inspector",
                     text: "Inspector"
+                }, {
+                    contentId: "console",
+                    text: "Console"
                 }]
             }]
         }]

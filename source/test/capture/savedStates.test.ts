@@ -63,13 +63,14 @@ describe("Saved states", function() {
             // the model is selected, as the task needs to edit its annotations
             story.system.getMainComponent(CVNodeProvider).activeNode = model.node;
             task = activateTask(story, CVAnnotationsTask);
-            expect(task.activeAnnotations).to.equal(view);
             // views only play with annotations shown
             setup.viewer.ins.annotationsVisible.setValue(true);
             story.update();
 
             // a1 looks from the side, saved as the task's Save button does
             view.activeAnnotation = a1;
+            // the task edits the view holding the active annotation, wherever it is in the document
+            expect(task.activeAnnotations).to.equal(view);
             orbit().setValue([0, 90, 0]);
             story.update();
             task.saveAnnotationView();

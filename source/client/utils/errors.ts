@@ -15,31 +15,14 @@
  * limitations under the License.
  */
 
-import { Node } from "@ff/graph/Component";
-
-import CVTask from "./CVTask";
-import SettingsTaskView from "../ui/story/SettingsTaskView";
-
 ////////////////////////////////////////////////////////////////////////////////
 
-export default class CVSettingsTask extends CVTask
+/** The server answered a request with an error status. */
+export class HTTPError extends Error
 {
-    static readonly typeName: string = "CVSettingsTask";
-
-    static readonly text: string = "Settings";
-    static readonly icon: string = "eye";
-
-    constructor(node: Node, id: string)
+    constructor(readonly url: string, readonly status: number, readonly detail: string)
     {
-        super(node, id);
-
-        const configuration = this.configuration;
-        configuration.interfaceVisible = true;
-        configuration.bracketsVisible = true;
-    }
-
-    createView()
-    {
-        return new SettingsTaskView(this);
+        super(`Request to ${url} failed: ${status} ${detail}`);
+        this.name = "HTTPError";
     }
 }

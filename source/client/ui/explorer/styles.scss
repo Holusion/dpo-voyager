@@ -1288,7 +1288,7 @@ $tour-entry-indent: 12px;
     overflow-y: auto;
     padding: 0;
 
-    // headings are allowed in the introduction (see CollectionPanel.sanitizeIntro)
+    // headings are allowed in the introduction (see CollectionTaskView.sanitizeIntro)
     h1, h2, h3, h4, h5, h6 {
       margin: 0.8em 0 0.4em;
       line-height: 1.2;

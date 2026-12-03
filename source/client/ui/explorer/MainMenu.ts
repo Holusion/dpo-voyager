@@ -168,6 +168,10 @@ export default class MainMenu extends DocumentView
 
     protected onToggleTours()
     {
+        const event = new CustomEvent("sv-toggle-tours", { bubbles: true, composed: true, cancelable: true });
+        if (!this.dispatchEvent(event)) {
+            return;
+        }
         const tours = this.activeDocument.setup.tours;
         const enabled = !tours.ins.enabled.value;
 

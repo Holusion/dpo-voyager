@@ -18,6 +18,7 @@
 import Component, { Node } from "@ff/graph/Component";
 
 import { INodeComponents } from "../nodes/NVNode";
+import { HTTPError } from "../utils/errors";
 
 import CVDocument from "./CVDocument";
 import CVAssetManager from "./CVAssetManager";
@@ -32,11 +33,11 @@ import { assetRevisions } from "../io/AssetRevisions";
  * Thrown when a server refuses a conditional write because the asset changed since we read it —
  * `409 Conflict` or `412 Precondition Failed`. Nothing was written.
  */
-export class WriteConflictError extends Error
+export class WriteConflictError extends HTTPError
 {
-    constructor(readonly response: Response, message: string)
+    constructor(readonly response: Response, message: string, url: string = response.url)
     {
-        super(message);
+        super(url, response.status, message);
         this.name = "WriteConflictError";
     }
 }
@@ -70,9 +71,12 @@ export default class CVAssetWriter extends Component
 
     /**
      * Writes an asset and returns the response.
-     * @throws {WriteConflictError} if the server refused a conditional write.
+     * Rejects with a [[WriteConflictError]] if the server refused a conditional write, or with an [[HTTPError]] if it
+     * refused it otherwise: the file was not written. Rejects with a "NetworkError" if no answer arrives: the server
+     * was unreachable or the connection was lost, maybe after the file was received. Rejects with an "AbortError" if
+     * the signal aborts first.
      */
-    async put(body: string|BlobPart, contentType :string, assetPath: string): Promise<Response>
+    async put(body: string|BlobPart, contentType :string, assetPath: string, {signal}:{signal?:AbortSignal}={}): Promise<Response>
     {
 
         const standaloneManager = this.standaloneFileManager;
@@ -92,22 +96,33 @@ export default class CVAssetWriter extends Component
             headers["If-Match"] = etag;
         }
 
-        const res = await fetch(url, {
-            method: "PUT",
-            headers,
-            body,
-        });
+        let res: Response;
+        try {
+            res = await fetch(url, {
+                method: "PUT",
+                headers,
+                body,
+                signal,
+            });
+        }
+        catch (e) {
+            if (e?.name === "AbortError") {
+                throw e;
+            }
+            throw new DOMException(`Failed to reach ${url}: ${e?.message ?? e}`, "NetworkError");
+        }
 
         // WebDAV answers 409 to an unconditional PUT with a missing parent collection, which is
         // a different problem: only a conditional write can be refused for being out of date.
         if (etag && (res.status === 409 || res.status === 412)) {
             throw new WriteConflictError(res,
-                `'${assetPath}' was modified since it was read, and nothing was written`);
+                `'${assetPath}' was modified since it was read, and nothing was written`, url);
         }
 
         if(!res.ok) {
-            const txt = await res.text();
-            throw new Error(`Failed to PUT ${contentType} to ${url}: ${txt ?? res.statusText}`);
+            // The status is the answer; the explanation is a bonus that may fail to arrive.
+            const txt = await res.text().catch(() => "");
+            throw new HTTPError(url, res.status, txt || res.statusText);
         }
 
         // On 205 the entity-tag names content we do not have, so it must not be adopted here:
@@ -119,17 +134,17 @@ export default class CVAssetWriter extends Component
         return res;
     }
 
-    async putJSON(json: any, assetPath: string): Promise<Response>
+    async putJSON(json: any, assetPath: string, {signal}:{signal?:AbortSignal}={}): Promise<Response>
     {
         if (typeof json !== "string") {
             json = JSON.stringify(json);
         }
-        return await this.put(json, "application/json", assetPath);
+        return await this.put(json, "application/json", assetPath, {signal});
     }
 
-    async putText(text: string, assetPath: string): Promise<Response>
+    async putText(text: string, assetPath: string, {signal}:{signal?:AbortSignal}={}): Promise<Response>
     {
-        return await this.put(text, "text/plain", assetPath);
+        return await this.put(text, "text/plain", assetPath, {signal});
     }
 
     putDocument(document: CVDocument, components?: INodeComponents, assetPath?: string): Promise<Response>

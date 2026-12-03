@@ -66,7 +66,7 @@ export function createStory(data: IDocument): IStory
     // system assets (language files) come from the repository instead of the CDN
     assetReader.getSystemJSON = async (assetPath: string) =>
         JSON.parse(await readFile(path.resolve(__dirname, "../../../assets", assetPath), "utf8"));
-    system.getMainComponent(CVAssetWriter).putText = () => Promise.resolve();
+    system.getMainComponent(CVAssetWriter).putText = () => Promise.resolve(new Response(null, { status: 204 }));
     system.getMainComponent(CVMediaManager).refresh = () => Promise.resolve();
 
     const document = system.getMainComponent(CVDocumentProvider).createDocument(data);

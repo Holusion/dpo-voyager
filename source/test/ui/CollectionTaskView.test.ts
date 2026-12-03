@@ -2,20 +2,21 @@ import { expect } from "chai";
 
 import "@ff/ui/Button";
 import "@ff/ui/LineEdit";
-import CollectionPanel from "client/ui/story/CollectionPanel";
+import CollectionTaskView from "client/ui/story/CollectionTaskView";
+import CVCollectionTask from "client/components/CVCollectionTask";
 
-import { createStory, createDocumentData, IStory } from "../helpers/story";
+import { createStory, createDocumentData, activateTask, IStory } from "../helpers/story";
 
-describe("CollectionPanel", function() {
+describe("CollectionTaskView", function() {
 
-    let story: IStory, panel: CollectionPanel;
+    let story: IStory, panel: CollectionTaskView;
 
     /** Shows the panel for a scene with the given meta collection. */
     async function show(collection: any)
     {
         story = createStory(createDocumentData([ { name: "Model" } ], [ { collection } ], 0));
         story.update();
-        panel = new CollectionPanel(story.system);
+        panel = new CollectionTaskView(activateTask(story, CVCollectionTask));
         document.body.append(panel);
         await panel.updateComplete;
     }

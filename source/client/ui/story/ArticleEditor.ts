@@ -16,7 +16,7 @@
  */
 
 /* Import TinyMCE */
-import tinymce from 'tinymce';
+import tinymce, { Editor } from 'tinymce';
 
 /* Default icons are required for TinyMCE 5.3 or above */
 import 'tinymce/icons/default';
@@ -49,11 +49,11 @@ import SystemView, { customElement } from "@ff/scene/ui/SystemView";
 import CVAssetManager from "../../components/CVAssetManager";
 import CVAssetReader from "../../components/CVAssetReader";
 import CVAssetWriter, { WriteConflictError } from "../../components/CVAssetWriter";
+import CVLanguageManager from "../../components/CVLanguageManager";
 
 import CVMediaManager, { IAssetOpenEvent, IAssetRenameEvent } from "../../components/CVMediaManager";
 import CVStandaloneFileManager from "../../components/CVStandaloneFileManager";
 import CVReader from "../../components/CVReader";
-import CVLanguageManager from "../../components/CVLanguageManager";
 
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -61,9 +61,18 @@ import CVLanguageManager from "../../components/CVLanguageManager";
 @customElement("sv-article-editor")
 export default class ArticleEditor extends SystemView
 {
+    static readonly changeEvent = "sv-article-editor-change";
+
     private _container: HTMLDivElement = null;
     private _overlay: HTMLElement = null;
     private _assetPath: string = "";
+    private _editor: Editor = null;
+    private _ready: Promise<void>;
+    private _pending: Promise<unknown> = Promise.resolve();
+
+    get hasArticle() {
+        return !!this._assetPath;
+    }
 
     protected get mediaManager() {
         return this.system.getMainComponent(CVMediaManager);
@@ -87,37 +96,56 @@ export default class ArticleEditor extends SystemView
         return this.system.getComponent(CVLanguageManager);
     }
 
+    /** Runs editor actions in order, once TinyMCE is ready. */
+    private enqueue(action: () => Promise<unknown>)
+    {
+        const next = this._pending.then(() => this._ready).then(action);
+        this._pending = next.catch(error => {
+            new Notification(`Article editor: ${error.message}`, "error");
+        });
+        return this._pending;
+    }
+
     openArticle(assetPath: string)
     {
-        if (this._assetPath) {
-            return this.closeArticle().then(() => this.readArticle(assetPath));
-        }
-
-        return this.readArticle(assetPath);
+        return this.enqueue(async () => {
+            if (this._assetPath === assetPath) {
+                return;
+            }
+            // keep the article open if its changes didn't make it to the server
+            if (this._assetPath && !await this.confirmCloseArticle()) {
+                return;
+            }
+            await this.readArticle(assetPath);
+        });
     }
 
     saveArticle()
     {
-        if (this._assetPath) {
-            this.writeArticle();
-        }
+        return this.enqueue(async () => {
+            if (this._assetPath) {
+                await this.writeArticle();
+            }
+        });
     }
 
     closeArticle()
     {
-        if (tinymce.activeEditor.isDirty() && this._assetPath) {
-            return showMessageBox("Close Article", "Would you like save your changes?", "warning", "yes-no").then(result => {
-                if (result.ok) {
-                    // only close over content that made it to the server
-                    return this.writeArticle().then(saved => saved ? this.clearArticle() : undefined);
-                }
-                else {
-                    return this.clearArticle();
-                }
-            });
-        }
+        return this.enqueue(() => this.confirmCloseArticle());
+    }
 
-        return this.clearArticle();
+    /** @returns whether the article was closed: not if its changes were to be saved, but couldn't be. */
+    private async confirmCloseArticle(): Promise<boolean>
+    {
+        if (this._editor.isDirty() && this._assetPath) {
+            const result = await showMessageBox("Close Article", "Would you like to save your changes?", "warning", "yes-no");
+            // only close over content that made it to the server
+            if (result.ok && !await this.writeArticle()) {
+                return false;
+            }
+        }
+        await this.clearArticle();
+        return true;
     }
 
     protected readArticle(assetPath: string)
@@ -133,14 +161,14 @@ export default class ArticleEditor extends SystemView
             `;
         })
         .then(content => {
-            //this._editor.root.innerHTML = content;
-            tinymce.activeEditor.setContent(content, {format: "raw"});
+            this._editor.setContent(content, {format: "raw"});
             this._assetPath = assetPath;
         }).then(() => {
-            tinymce.activeEditor.setDirty(false);
+            this._editor.setDirty(false);
             if(this._overlay.parentElement === this) {
                 this.removeChild(this._overlay);
             }
+            this.dispatchEvent(new CustomEvent(ArticleEditor.changeEvent, { bubbles: true }));
         });
     }
 
@@ -171,7 +199,7 @@ export default class ArticleEditor extends SystemView
     {
         const basePath = this.assetManager.getAssetBasePath(this._assetPath);
 
-        let content = tinymce.activeEditor.getContent({format: "raw"}); //this._editor.root.innerHTML;
+        let content = this._editor.getContent({format: "raw"});
 
         // transform absolute to article-relative URLs
         content = content.replace(/(src=\")(.*?)(\")/g, (match, pre, assetUrl, post) => {
@@ -197,7 +225,7 @@ export default class ArticleEditor extends SystemView
      */
     protected onArticleWritten(response: Response, assetPath: string): Promise<boolean>
     {
-        tinymce.activeEditor.setDirty(false);
+        this._editor.setDirty(false);
         this.articleReader.ins.articleId.set();
 
         if (response.status === 205) {
@@ -256,11 +284,12 @@ export default class ArticleEditor extends SystemView
 
     protected clearArticle()
     {
-        tinymce.activeEditor.setContent("");
+        this._editor.setContent("");
         this._assetPath = "";
-        tinymce.activeEditor.setDirty(false);
+        this._editor.setDirty(false);
 
         this.appendChild(this._overlay);
+        this.dispatchEvent(new CustomEvent(ArticleEditor.changeEvent, { bubbles: true }));
 
         return Promise.resolve();
     }
@@ -274,7 +303,6 @@ export default class ArticleEditor extends SystemView
 
         this._container = this.appendElement("div");
         this._container.classList.add("sv-container");
-        this._container.id = "editor_wrapper"
 
         this._overlay = this.appendElement("div");
         this._overlay.classList.add("sv-overlay");
@@ -286,10 +314,8 @@ export default class ArticleEditor extends SystemView
         this.mediaManager.on<IAssetOpenEvent>("asset-open", this.onOpenAsset, this);
         this.mediaManager.on<IAssetRenameEvent>("asset-rename", this.onRenameAsset, this);
 
-        this._container.id = "editor_wrapper"
-
-        tinymce.init({
-            selector: "#editor_wrapper",
+        this._ready = tinymce.init({
+            target: this._container,
             plugins: "image link lists media code",
             toolbar: 'saveButton closeButton | undo redo | link image media | bold italic | alignleft aligncenter alignright alignjustify | bullist numlist | outdent indent | styles |code',
             menubar: false,
@@ -333,6 +359,7 @@ export default class ArticleEditor extends SystemView
                 };
                 input.click();
             },
+
             init_instance_callback: (editor) => {
                 editor.editorUpload.addFilter((img) => {
                     const blobInfo = editor.editorUpload.blobCache.getByUri(img.src);
@@ -378,7 +405,7 @@ export default class ArticleEditor extends SystemView
                     });
                 });*/
             },
-        });       
+        }).then(editors => { this._editor = editors[0]; });
     }
 
     protected disconnected()
@@ -386,17 +413,18 @@ export default class ArticleEditor extends SystemView
         this.mediaManager.off<IAssetRenameEvent>("asset-rename", this.onRenameAsset, this);
         this.mediaManager.off<IAssetOpenEvent>("asset-open", this.onOpenAsset, this);
 
-        tinymce.activeEditor.remove();
+        this._ready.then(() => this._editor.remove());
         super.disconnected();
     }
 
     protected onOpenAsset(event: IAssetOpenEvent)
     {
+        if (event.path) {
+            this.openArticle(event.path);
+        }
         // if there is no asset, close any current article
-        if(event.asset === null ) {
-            if(this._assetPath) {
-                this.closeArticle();
-            }
+        else if(event.asset === null ) {
+            this.closeArticle();
         }
         // if opened asset is of type text/*, open it in the editor
         else if (event.asset.info.type.startsWith("text/")) {

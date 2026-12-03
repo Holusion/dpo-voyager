@@ -23,6 +23,7 @@ export interface IDockPanelLayout
 {
     contentId: string;
     text?: string;
+    icon?: string;
     closable?: boolean;
     movable?: boolean;
 }
@@ -41,6 +42,10 @@ export default class DockPanel extends CustomElement
     @property({ type: String })
     text: string = "Panel";
 
+    /** Name of the icon shown before the text in the panel's tab, if any. */
+    @property({ type: String })
+    icon: string = "";
+
     @property({ type: Boolean })
     closable: boolean = true;
 
@@ -49,6 +54,10 @@ export default class DockPanel extends CustomElement
 
     @property({ type: Boolean, reflect: true })
     active: boolean = false;
+
+    /** An unavailable panel hides its tab and stays mounted; its stack shows an available panel instead. */
+    @property({ type: Boolean })
+    available: boolean = true;
 
     header: DockPanelHeader = null;
 
@@ -80,6 +89,7 @@ export default class DockPanel extends CustomElement
     setLayout(layout: IDockPanelLayout, registry: DockContentRegistry)
     {
         this.text = layout.text || "";
+        this.icon = layout.icon || "";
         this.closable = layout.closable || false;
         this.movable = layout.movable || false;
         this.contentId = layout.contentId;
@@ -100,6 +110,7 @@ export default class DockPanel extends CustomElement
         return {
             contentId: this.contentId,
             text: this.text,
+            icon: this.icon,
             closable: this.closable,
             movable: this.movable
         };
@@ -168,6 +179,10 @@ export default class DockPanel extends CustomElement
 
         if (changedProperties.has("active")) {
             this.style.display = this.active ? "flex" : "none";
+        }
+
+        if (changedProperties.has("available") && !this.available && this.parentStack) {
+            this.parentStack.activateAvailablePanel();
         }
     }
 

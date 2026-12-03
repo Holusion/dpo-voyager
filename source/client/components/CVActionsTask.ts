@@ -67,6 +67,8 @@ export default class CVActionsTask extends CVTask
     };
 
     protected static readonly outs = {
+        /** True while the selected action is a state change, which the Story workspace edits in the states panel. */
+        editsState: types.Boolean("Action.EditsState"),
     };
 
     ins = this.addInputs<CVTask, typeof CVActionsTask.ins>(CVActionsTask.ins);
@@ -102,18 +104,6 @@ export default class CVActionsTask extends CVTask
         return new ActionsTaskView(this);
     }
 
-    activateTask()
-    {   
-        super.activateTask();
-        this.startObserving();
-    }
-
-    deactivateTask()
-    {
-        this.stopObserving();
-        super.deactivateTask();
-    }
-
     update()
     {
         const { ins } = this;
@@ -124,6 +114,7 @@ export default class CVActionsTask extends CVTask
 
             if(ins.activeId.changed) {
                 this.onActionChange();
+                this.updateUI();
                 return true;
             }
 
@@ -144,6 +135,7 @@ export default class CVActionsTask extends CVTask
                 this.onActionChange();
                 this.synchActionOptions();
                 this.actionManager.refreshActions();
+                this.updateUI();
                 return true;
             }
             if (ins.delete.changed) {
@@ -151,10 +143,14 @@ export default class CVActionsTask extends CVTask
                 ins.activeId.setValue("");
                 this.synchActionOptions();
                 this.actionManager.refreshActions();
+                this.updateUI();
                 return true;
             }
 
             const action = meta.actions.get(ins.activeId.value);
+            if (!action) {
+                return true;
+            }
             if (action && (ins.type.changed || ins.trigger.changed || ins.animation.changed || ins.style.changed 
                 || ins.speed.changed || ins.clamp.changed)) {
                 action.type = EActionType[ins.type.value] as TActionType;
@@ -196,7 +192,7 @@ export default class CVActionsTask extends CVTask
                     this.synchTourStepOptions();
                     this.ins.tourStep.setValue(0);
                 }
-                action.triggerDetail = this.ins.tour.value > 0 ? (this.tours.tours[this.ins.tour.value-1].steps[this.ins.tourStep.value]?.id || "" ): "";
+                action.triggerDetail = this.tours.tours[this.ins.tour.value - 1]?.steps[this.ins.tourStep.value]?.id || "";
             }
             if(ins.action.changed) {
                 action.triggerDetail = ins.action.value > 0 ? this._actionIds[ins.action.value] : undefined;
@@ -212,6 +208,7 @@ export default class CVActionsTask extends CVTask
                 else {
                     ins.animation.setValue(null , true, true);
                 }
+                this.updateEditsState();
             }
 
             if(action) {
@@ -228,6 +225,7 @@ export default class CVActionsTask extends CVTask
         const action = this.meta && this.meta.actions.get(ins.activeId.value);
         const audioManager = this.activeDocument.setup.audio;
 
+        this.updateEditsState();
         if(action) {
             ins.name.setValue(action.name);
             ins.type.setValue(EActionType[action.type], true);
@@ -295,6 +293,13 @@ export default class CVActionsTask extends CVTask
 
             this.meta = next.meta;
         }
+        this.updateEditsState();
+    }
+
+    protected updateEditsState()
+    {
+        const action = this.meta && this.meta.actions.get(this.ins.activeId.value);
+        this.outs.editsState.setValue(!!action && EActionType[action.type] === EActionType.StateChange);
     }
 
     protected onActiveDocument(previous: CVDocument, next: CVDocument)
@@ -314,6 +319,7 @@ export default class CVActionsTask extends CVTask
             next.setup.actions.outs.fired.on("value", this.updateUI, this);
 
             this.synchTourOptions();
+            this.synchAudioOptions();
             this.synchActionOptions();
             this.synchStateOptions();
         }

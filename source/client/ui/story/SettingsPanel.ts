@@ -17,21 +17,50 @@
 
 import Node from "@ff/graph/Node";
 import Property from "@ff/graph/Property";
+import System from "@ff/graph/System";
 
 import "@ff/scene/ui/PropertyView";
+import "@ff/ui/Button";
 
 import { customElement, html, property } from "@ff/ui/CustomElement";
 import Tree from "@ff/ui/Tree";
+import { classMap } from "lit-html/directives/class-map";
 
-import CVSettingsTask from "../../components/CVSettingsTask";
-import { TaskView } from "../../components/CVTask";
+import CVPoseTask from "../../components/CVPoseTask";
+import CVTaskProvider from "../../components/CVTaskProvider";
 import NVNode from "../../nodes/NVNode";
+import NodeView from "../explorer/NodeView";
 
 ////////////////////////////////////////////////////////////////////////////////
 
-@customElement("sv-settings-task-view")
-export default class SettingsTaskView extends TaskView<CVSettingsTask>
+/** Properties of the selected node, available independently of the active task. */
+@customElement("sv-settings-panel")
+export default class SettingsPanel extends NodeView
 {
+    constructor(system: System)
+    {
+        super(system);
+        this.classList.add("sv-task-view");
+    }
+
+    protected get tasks() {
+        return this.system.getMainComponent(CVTaskProvider);
+    }
+
+    protected connected()
+    {
+        super.connected();
+        this.tasks.on("active-component", this.onUpdate, this);
+        this.tasks.on("scoped-components", this.onUpdate, this);
+    }
+
+    protected disconnected()
+    {
+        this.tasks.off("active-component", this.onUpdate, this);
+        this.tasks.off("scoped-components", this.onUpdate, this);
+        super.disconnected();
+    }
+
     protected render()
     {
         if(!this.activeDocument) {
@@ -40,12 +69,45 @@ export default class SettingsTaskView extends TaskView<CVSettingsTask>
         const languageManager = this.activeDocument.setup.language;
         const node = this.activeNode;
         if (!node) {
-            return html`<div class="sv-placeholder">${languageManager.getUILocalizedString("Please select a node to display its properties.")}</div>`;
+            return html`<div class="sv-panel-header sv-settings-title"><div class="ff-text">${languageManager.getUILocalizedString("Please select a node to display its properties.")}</div></div>`;
         }
 
-        return html`<div class="ff-flex-item-stretch ff-scroll-y">
-            <sv-settings-tree .node=${node}></sv-settings-tree>
-        </div>`;
+        return html`
+            <div class="ff-flex-item-stretch"><div class="ff-scroll-y">
+                <div class="sv-panel-header sv-settings-title">
+                    ${this.renderTypeIcon(node)}
+                    <div class="ff-text ff-ellipsis">${node.displayName}</div>
+                    ${node.model ? this.renderPoseButton() : null}
+                </div>
+                <sv-settings-tree .node=${node}></sv-settings-tree>
+            </div></div>`;
+    }
+
+    /** The icon the node tree shows for the node's main component; plain nodes show a folder. */
+    protected renderTypeIcon(node: NVNode)
+    {
+        const [icon, className] = node.scene ? [node.scene.icon, "sv-icon-scene"] :
+            node.model ? [node.model.icon, "sv-icon-model"] :
+            node.light ? [node.light.icon, "sv-icon-light"] :
+            node.camera ? [node.camera.icon, "sv-icon-camera"] :
+            node.meta ? [node.meta.icon, "sv-icon-meta"] : ["folder", ""];
+        // The header keeps one icon element across nodes: a plain class binding would replace the
+        // "ff-icon" class the element adds to itself, while classMap only toggles its own classes.
+        return html`<ff-icon class=${classMap(className ? { [className]: true } : {})} name=${icon}></ff-icon>`;
+    }
+
+    /** The Pose task has no task bar button: it is started here, for the selected model. */
+    protected renderPoseButton()
+    {
+        const tasks = this.tasks;
+        const pose = tasks.scopedComponents.find(task => task instanceof CVPoseTask);
+        if (!pose) {
+            return null;
+        }
+        const active = tasks.activeComponent === pose;
+        return html`<ff-button class="sv-pose-button" icon=${pose.icon}
+            text=${this.activeDocument.setup.language.getUILocalizedString(pose.text)} ?selected=${active}
+            @click=${() => tasks.activeComponent = active ? null : pose}></ff-button>`;
     }
 
     protected onActiveNode(previous: NVNode, next: NVNode)

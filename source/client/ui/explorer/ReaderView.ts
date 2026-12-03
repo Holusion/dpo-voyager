@@ -181,6 +181,6 @@ export default class ReaderView extends DocumentView
     protected setFocus() {
         const reader = this.reader;
         const container = reader.activeArticle ? this.querySelector("#article-reader-exit") : this.getElementsByClassName("sv-entry").item(0);
-        (container  as HTMLElement).focus();
+        (container as HTMLElement)?.focus();
     }
 }

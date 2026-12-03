@@ -1,6 +1,6 @@
 import { expect } from "chai";
 
-import { sanitizeIntro } from "client/ui/story/CollectionPanel";
+import { sanitizeIntro } from "client/ui/story/CollectionTaskView";
 
 describe("sanitizeIntro", function() {
 

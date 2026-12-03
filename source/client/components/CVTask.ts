@@ -17,9 +17,11 @@
 
 import { types } from "@ff/graph/Component";
 import CPickSelection from "@ff/scene/components/CPickSelection";
+import Subscriber from "@ff/core/Subscriber";
 
 import CVNodeObserver from "./CVNodeObserver";
 import CVDocument from "./CVDocument";
+import NVNode from "../nodes/NVNode";
 
 import NodeView, { customElement, property, html } from "../ui/explorer/NodeView";
 import Property from "@ff/graph/Property";
@@ -34,6 +36,10 @@ export interface CVTaskConfiguration{
     interfaceVisible?: boolean,
     gridVisible?: boolean,
     annotationsVisible?: boolean,
+    readerEnabled?: boolean,
+    toursEnabled?: boolean,
+    gridLabelEnabled?: boolean,
+    environmentVisible?: boolean,
     axesVisible?: boolean,
     lodEnabled?: boolean
 }
@@ -50,6 +56,10 @@ export default class CVTask extends CVNodeObserver
 
     static readonly text: string = "Task";
     static readonly icon: string = "fa fa-tasks";
+    /** Tasks without a task bar button are started from the panel that offers them. */
+    static readonly inTaskBar: boolean = true;
+    /** Tasks done in the 3D view rather than in their panel; a narrow screen shows them the 3D view. */
+    static readonly worksInView: boolean = false;
 
     protected static readonly taskIns = {
     };
@@ -64,11 +74,23 @@ export default class CVTask extends CVNodeObserver
     protected get selection() {
         return this.getMainComponent(CPickSelection);
     }
+    get inTaskBar() {
+        return (this.constructor as typeof CVTask).inTaskBar;
+    }
+    get worksInView() {
+        return (this.constructor as typeof CVTask).worksInView;
+    }
+    /** The node the task works on, named in the task panel's title. */
+    get subject(): NVNode {
+        return null;
+    }
     protected get isActiveTask() {
-        return this._isActiveTask;
+        return this.outs.isActive.value;
     }
 
-    private _isActiveTask = false;
+    private _configuredDocument: CVDocument = null;
+    private _savedActiveTags = "";
+    private _savedReaderArticleId = "";
 
     protected configuration :CVTaskConfiguration = {
         bracketsVisible: undefined,
@@ -88,7 +110,7 @@ export default class CVTask extends CVNodeObserver
 
     dispose()
     {
-        if (this._isActiveTask) {
+        if (this.isActiveTask) {
             this.deactivateTask();
         }
 
@@ -105,15 +127,17 @@ export default class CVTask extends CVNodeObserver
      */
     activateTask()
     {
-        this._isActiveTask = true;
-
+        this.startObserving();
         this.outs.isActive.setValue(true);
         const configuration = this.configuration;
         const savedConfig = this._savedConfig;
+        savedConfig.bracketsVisible = this.selection.ins.viewportBrackets.value;
         if (typeof configuration.bracketsVisible !== "undefined") {
             const prop = this.selection.ins.viewportBrackets;
-            savedConfig.bracketsVisible = prop.value;
             prop.setValue(!!configuration.bracketsVisible);
+        }
+        if (this.activeDocument) {
+            this.applyConfiguration(this.activeDocument);
         }
     }
 
@@ -123,14 +147,14 @@ export default class CVTask extends CVNodeObserver
     deactivateTask()
     {
         const savedConfig = this._savedConfig;
+        this.restoreConfiguration();
 
         if (typeof savedConfig.bracketsVisible !== "undefined") {
             this.selection.ins.viewportBrackets.setValue(savedConfig.bracketsVisible);
         }
 
-        this._isActiveTask = false;
-
         this.outs.isActive.setValue(false);
+        this.stopObserving();
     }
 
     /**
@@ -138,51 +162,72 @@ export default class CVTask extends CVNodeObserver
      */
     protected onActiveDocument(previous: CVDocument, next: CVDocument)
     {
-        const configuration = this.configuration;
-        const savedConfig = this._savedConfig;
-
-        if (previous) {
-            if (savedConfig.gridVisible !== undefined) {
-                previous.setup.grid.ins.visible.setValue(savedConfig.gridVisible);
-            }
-            if (savedConfig.annotationsVisible !== undefined) {
-                previous.setup.viewer.ins.annotationsVisible.setValue(savedConfig.annotationsVisible);
-            }
-            if (savedConfig.interfaceVisible !== undefined) {
-                previous.setup.interface.ins.visible.setValue(savedConfig.interfaceVisible);
-            }
-            if(savedConfig.axesVisible !== undefined) {
-                previous.setup.grid.ins.axesEnabled.setValue(savedConfig.axesVisible);
-            }
-            if(savedConfig.lodEnabled !== undefined) {
-                previous.setup.derivatives.ins.enabled.setValue(savedConfig.lodEnabled);
+        // Initial observation precedes activation; later document switches restore and apply task overrides.
+        if (this.isActiveTask) {
+            this.restoreConfiguration();
+            if (next) {
+                this.applyConfiguration(next);
             }
         }
-        if (next) {
-            if (configuration.gridVisible !== undefined) {
-                const prop = next.setup.grid.ins.visible;
-                savedConfig.gridVisible = prop.value;
-                prop.setValue(!!configuration.gridVisible);
+    }
+
+    private getViewportProperties(document: CVDocument): Record<Exclude<keyof CVTaskConfiguration, "bracketsVisible">, Property<boolean>>
+    {
+        const setup = document.setup;
+        return {
+            gridVisible: setup.grid.ins.visible,
+            annotationsVisible: setup.viewer.ins.annotationsVisible,
+            interfaceVisible: setup.interface.ins.visible,
+            readerEnabled: setup.reader.ins.enabled,
+            toursEnabled: setup.tours.ins.enabled,
+            gridLabelEnabled: setup.grid.ins.labelEnabled,
+            environmentVisible: setup.environment.ins.visible,
+            axesVisible: setup.grid.ins.axesEnabled,
+            lodEnabled: setup.derivatives.ins.enabled,
+        };
+    }
+
+    private applyConfiguration(document: CVDocument)
+    {
+        this._configuredDocument = document;
+        this._savedActiveTags = document.setup.viewer.ins.activeTags.value;
+        this._savedReaderArticleId = document.setup.reader.ins.articleId.value;
+
+        const properties = this.getViewportProperties(document);
+        for (const key of Object.keys(properties) as Array<keyof typeof properties>) {
+            this._savedConfig[key] = properties[key].value;
+            const value = this.configuration[key];
+            if (value !== undefined) {
+                if (key === "toursEnabled") {
+                    document.setup.tours.setTaskEnabled(value, false);
+                }
+                else {
+                    properties[key].setValue(value);
+                }
             }
-            if (configuration.annotationsVisible !== undefined) {
-                const prop = next.setup.viewer.ins.annotationsVisible;
-                savedConfig.annotationsVisible = prop.value;
-                prop.setValue(!!configuration.annotationsVisible);
+        }
+    }
+
+    private restoreConfiguration()
+    {
+        const document = this._configuredDocument;
+        const savedConfig = this._savedConfig;
+        if (!document) {
+            return;
+        }
+        this._configuredDocument = null;
+        // Cancel task previews before restoring flags so a later tick cannot overwrite them.
+        document.setup.snapshots.cancelTween();
+        document.setup.viewer.ins.activeTags.setValue(this._savedActiveTags);
+        document.setup.reader.ins.articleId.setValue(this._savedReaderArticleId);
+
+        const properties = this.getViewportProperties(document);
+        for (const key of Object.keys(properties) as Array<keyof typeof properties>) {
+            if (key === "toursEnabled") {
+                document.setup.tours.setTaskEnabled(savedConfig[key], savedConfig[key]);
             }
-            if (configuration.interfaceVisible !== undefined) {
-                const prop = next.setup.interface.ins.visible;
-                savedConfig.interfaceVisible = prop.value;
-                prop.setValue(!!configuration.interfaceVisible);
-            }
-            if(configuration.axesVisible !== undefined) {
-                const prop = next.setup.grid.ins.axesEnabled;
-                savedConfig.axesVisible = prop.value;
-                prop.setValue(!!configuration.axesVisible);
-            }
-            if(configuration.lodEnabled !== undefined) {
-                const prop = next.setup.derivatives.ins.enabled;
-                savedConfig.lodEnabled = prop.value;
-                prop.setValue(!!configuration.lodEnabled);
+            else {
+                properties[key].setValue(savedConfig[key]);
             }
         }
     }
@@ -195,6 +240,8 @@ export default class CVTask extends CVNodeObserver
  */
 export class TaskView<T extends CVTask = CVTask> extends NodeView
 {
+    private documentSubscriber = new Subscriber("value", this.onUpdate, this);
+
     @property({ attribute: false })
     task: T = null;
 
@@ -203,16 +250,18 @@ export class TaskView<T extends CVTask = CVTask> extends NodeView
         super(task.system);
         this.task = task;
     }
-    protected connected()
+    protected get documentProperties(): Property[]
     {
-        super.connected();
-        this.activeDocument.setup.language.outs.uiLanguage.on("value", this.onUpdate, this);
+        return [this.activeDocument.setup.language.outs.uiLanguage];
     }
 
-    protected disconnected()
+    protected onActiveDocument(previous: CVDocument, next: CVDocument)
     {
-        this.activeDocument.setup.language.outs.uiLanguage.off("value", this.onUpdate, this);
-        super.disconnected();
+        this.documentSubscriber.off();
+        if (next) {
+            this.documentSubscriber.on(...this.documentProperties);
+        }
+        this.requestUpdate();
     }
 
     protected firstConnected()

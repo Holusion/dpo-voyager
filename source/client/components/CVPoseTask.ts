@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 
-import { Vector3, Matrix4, Quaternion, Box3 } from "three";
+import { Vector3, Matrix4, Quaternion, Box3, Camera } from "three";
 
 import { Node, types } from "@ff/graph/Component";
 
@@ -55,9 +55,12 @@ export default class CVPoseTask extends CVTask
 
     static readonly text: string = "Pose";
     static readonly icon: string = "move";
+    static readonly inTaskBar = false;
+    static readonly worksInView = true;
 
     protected static readonly ins = {
         mode: types.Enum("Pose.Mode", EPoseManipMode, EPoseManipMode.Off),
+        reset: types.Event("Pose.Reset"),
         modelUpdated: types.Event("Model.Updated"),
     };
     protected static readonly outs = {
@@ -72,7 +75,10 @@ export default class CVPoseTask extends CVTask
     private _deltaY = 0;
     private _90degLock = false;
     private _accumulatedAngle = 0;
-    private _envVisibility = false;
+    private _layouts = new Map<RenderQuadView, EQuadViewLayout>();
+    private _cameraLayers = new Map<Camera, number>();
+    /** Pose of each model when the task started, restored by the reset event. */
+    private _initialPoses = new Map<CVModel2, { position: number[], rotation: number[] }>();
 
     protected activeModel: CVModel2 = null;
 
@@ -86,6 +92,13 @@ export default class CVPoseTask extends CVTask
         configuration.interfaceVisible = false;
         configuration.bracketsVisible = true;
         configuration.axesVisible = true;
+        configuration.readerEnabled = false;
+        configuration.gridLabelEnabled = false;
+        configuration.environmentVisible = false;
+    }
+
+    get subject() {
+        return this.activeModel ? this.activeNode : null;
     }
 
     protected get renderer() {
@@ -105,46 +118,37 @@ export default class CVPoseTask extends CVTask
         // switch to quad view layout
         this.renderer.views.forEach(view => {
             if (view instanceof RenderQuadView) {
+                this._layouts.set(view, view.layout);
                 view.layout = EQuadViewLayout.Quad;
                 view.viewports.forEach(viewport => {
                     if(viewport.camera) {
+                        if (!this._cameraLayers.has(viewport.camera)) {
+                            this._cameraLayers.set(viewport.camera, viewport.camera.layers.mask);
+                        }
                         viewport.camera.layers.enable(1);
                     }
                 });
             }
         });
 
-        // start observing active node and active document changes
-        this.startObserving();
-
-        const setup = this.activeDocument.setup;
-        setup.reader.ins.enabled.setValue(false);   // disable reader
-        setup.navigation.ins.zoomExtents.set();     // zoom all viewports
-        setup.grid.ins.labelEnabled.setValue(false);// disable grid label
-
-        this._envVisibility = setup.environment.ins.visible.value;
-        setup.environment.ins.visible.setValue(false); // disable env map visualization
-
         super.activateTask();
+        this.recordInitialPose();
+        this.activeDocument?.setup.navigation.ins.zoomExtents.set();
     }
 
     deactivateTask()
     {
-        const setup = this.activeDocument.setup;
-        setup.grid.ins.labelEnabled.setValue(true);// enable grid label
-        setup.environment.ins.visible.setValue(this._envVisibility);
-
+        this.ins.mode.setValue(EPoseManipMode.Off);
+        this._deltaX = this._deltaY = this._accumulatedAngle = 0;
+        this._viewport = null;
+        this._initialPoses.clear();
         super.deactivateTask();
 
-        // stop observing active node and active document changes
-        this.stopObserving();
-
         // switch back to single view layout
-        this.renderer.views.forEach(view => {
-            if (view instanceof RenderQuadView) {
-                view.layout = EQuadViewLayout.Single;
-            }
-        });
+        this._layouts.forEach((layout, view) => view.layout = layout);
+        this._layouts.clear();
+        this._cameraLayers.forEach((mask, camera) => camera.layers.mask = mask);
+        this._cameraLayers.clear();
 
         // stop listening to pointer events for interactive move/rotate tools
         this.system.off<IPointerEvent>(["pointer-down", "pointer-up", "pointer-move"], this.onPointer, this);
@@ -152,7 +156,15 @@ export default class CVPoseTask extends CVTask
 
     update(context)
     {
-        if (this.ins.modelUpdated && this.activeModel) {
+        if (this.ins.reset.changed && this.activeModel) {
+            const pose = this._initialPoses.get(this.activeModel);
+            if (pose) {
+                this.activeModel.ins.position.setValue(pose.position.slice());
+                this.activeModel.ins.rotation.setValue(pose.rotation.slice());
+            }
+        }
+
+        if (this.ins.modelUpdated.changed && this.activeModel) {
             _boundingBox.makeEmpty();
             _boundingBox.expandByObject(this.activeModel.object3D);
             _boundingBox.getSize(_size);
@@ -247,6 +259,19 @@ export default class CVPoseTask extends CVTask
             this.ins.modelUpdated.set();
 
             this.selection.selectComponent(this.activeModel);
+            this.recordInitialPose();
+        }
+    }
+
+    /** Records the active model's pose the first time it is selected while the task is active. */
+    protected recordInitialPose()
+    {
+        const model = this.activeModel;
+        if (this.isActiveTask && model && !this._initialPoses.has(model)) {
+            this._initialPoses.set(model, {
+                position: model.ins.position.value.slice(),
+                rotation: model.ins.rotation.value.slice(),
+            });
         }
     }
 

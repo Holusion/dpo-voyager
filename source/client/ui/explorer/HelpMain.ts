@@ -29,7 +29,7 @@ import "./HelpCallouts";
 
 /**
  * The introduction is shown pre-formatted, but may have paragraphs and headings
- * (see CollectionPanel.sanitizeIntro), which break lines already: drops a line break
+ * (see CollectionTaskView.sanitizeIntro), which break lines already: drops a line break
  * typed next to them or after a <br>, else they'd add an empty line.
  */
 export function preformatIntro(intro: string)
