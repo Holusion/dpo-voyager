@@ -55,6 +55,11 @@ function updateInert(parent: ParentNode)
             madeInert.delete(child);
         }
     }
+
+    // For what lies over the shadow host from outside, which the popup doesn't cover: Story's view toggle
+    if (parent instanceof ShadowRoot) {
+        parent.host.classList.toggle("sv-modal-open", !!top);
+    }
 }
 
 /**

@@ -286,6 +286,11 @@ export default class ChromeView extends DocumentView
         // like ContentView's blur: delayed, and the scene rendered again, for Android Firefox
         setTimeout(() => {
             sceneView.classList.toggle("sv-help-blur", blur);
+            // for what lies over the explorer from outside, to blur with the scene: Story's view toggle
+            const root = this.getRootNode();
+            if (root instanceof ShadowRoot) {
+                root.host.classList.toggle("sv-help-open", blur);
+            }
             sceneView.getView()?.render();
         }, 1);
     }

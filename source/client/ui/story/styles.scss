@@ -290,7 +290,7 @@ voyager-story.sv-narrow {
     color: common.$color-text;
     cursor: pointer;
     transform: translate(-50%, -50%);
-    transition: left $sv-drawer-duration $sv-drawer-easing;
+    transition: left $sv-drawer-duration $sv-drawer-easing, filter 0.5s;
 
     &:focus-visible {
       outline: 2px solid common.$color-primary;
@@ -299,6 +299,15 @@ voyager-story.sv-narrow {
   }
   &.sv-show-panels .sv-view-toggle {
     left: 100%;
+  }
+  // Over the explorer, but not in it: its popups don't cover the toggle. It goes under them all the same,
+  // dimmed like their backdrop and blurred like the scene under the help, and clicks reach the backdrop.
+  &:has(.sv-modal-open) .sv-view-toggle {
+    filter: brightness(60%);
+    pointer-events: none;
+  }
+  &:has(.sv-help-open) .sv-view-toggle {
+    filter: brightness(60%) blur(5px);
   }
 
   // The drawer: the 3D view gives the panels their width, and stays in sight.
