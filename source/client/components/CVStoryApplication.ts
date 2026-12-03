@@ -58,6 +58,8 @@ export interface ISaveContext
      * on screen is not the one that is stored.
      */
     documentMerged?: boolean;
+    /** With documentMerged: how many of somebody else's changes the save replaced, as the server counts them, if it does */
+    replacedChanges?: number;
 }
 
 /** A save to run with [[CVStoryApplication.save]]; resolves with the confirmation to show. */
@@ -239,7 +241,7 @@ export default class CVStoryApplication extends Component
         }
         // Asked once the interface is released.
         if (!error && context.documentMerged) {
-            this.offerMergedDocument(this.documentProvider.activeComponent);
+            this.offerMergedDocument(this.documentProvider.activeComponent, context.replacedChanges);
         }
         return notification;
     }
@@ -344,6 +346,7 @@ export default class CVStoryApplication extends Component
             const response = await this.assetWriter.putJSON(json, cvDocument.assetPath, {signal});
             if (context && response.status === 205) {
                 context.documentMerged = true;
+                context.replacedChanges = parseInt(response.headers.get("Merge-Conflicts") ?? "", 10) || 0;
             }
             return;
         }
@@ -379,12 +382,18 @@ export default class CVStoryApplication extends Component
      * Asks whether to load the document the server stored, which is our changes combined with somebody else's,
      * as the scene on screen is not that one.
      */
-    protected offerMergedDocument(cvDocument: CVDocument): Promise<void>
+    protected offerMergedDocument(cvDocument: CVDocument, replacedChanges = 0): Promise<void>
     {
         const assetPath = cvDocument.assetPath;
 
         return showMessageBox(this.language.getUILocalizedString("Scene merged"),
-            this.language.getUILocalizedString({
+            replacedChanges > 0
+            ? this.language.getUILocalizedString({
+                key: "save.merged.replaced",
+                text: "Somebody else changed '{0}' while you were editing it. {1} of your changes replaced theirs. Load the merged version now?",
+                args: [assetPath, String(replacedChanges)],
+            })
+            : this.language.getUILocalizedString({
                 key: "save.merged",
                 text: "Somebody else changed '{0}' while you were editing it. Load the merged version now?",
                 args: [assetPath],

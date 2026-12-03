@@ -97,6 +97,23 @@ describe("CVStoryApplication", function() {
             expect(caption()).to.equal("Scene merged");
         });
 
+        it("tells how many of somebody else's changes a merged save replaced", async function() {
+            answers.push(() => new Response(null, { status: 205, headers: { "ETag": `"4"`, "Merge-Conflicts": "2" } }));
+
+            await app.save();
+            await nextFrame();
+            expect(messageBox().textContent).to.contain("2 of your changes replaced theirs");
+        });
+
+        it("doesn't tell of replaced changes when there's none", async function() {
+            answers.push(() => new Response(null, { status: 205, headers: { "ETag": `"4"`, "Merge-Conflicts": "0" } }));
+
+            await app.save();
+            await nextFrame();
+            expect(caption()).to.equal("Scene merged");
+            expect(messageBox().textContent).not.to.contain("replaced");
+        });
+
         it("reports other refusals without asking", async function() {
             answers.push(() => new Response("not found", { status: 404 }));
 
