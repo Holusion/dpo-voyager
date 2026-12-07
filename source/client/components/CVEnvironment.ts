@@ -32,8 +32,10 @@ import CVModel2, { IModelLoadEvent } from "./CVModel2";
 import { TImageQuality, TImageUsage } from "client/schema/meta";
 
 
-// Maps go through the PMREMGenerator at load, unless they already are its output (see isCubeUVAtlas).
-const images = ["studio_small_08_1k.hdr", "capture_tent_mockup-v2-1k.hdr", "spruit_sunrise_1k_HDR.hdr"];
+// Built-in maps are shipped pre-filtered: the PMREMGenerator's output (CubeUV atlas)
+// as RGB9E5 + zstd KTX2, so they skip the PMREM pass at load. The atlas layout is
+// three's own (baked with r184): re-bake them when three changes PMREMGenerator.
+const images = ["4-points_512.ktx2", "3-points_512.ktx2", "sky_512.ktx2"];
 
 /**
  * Whether a texture is laid out as the PMREMGenerator's output (CubeUV atlas), so it can be
