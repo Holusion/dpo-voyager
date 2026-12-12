@@ -143,6 +143,11 @@
   height: 40px;
   user-select: none;
 
+  // not on a line of text, whose web font the browser would download to size it
+  object {
+    display: block;
+  }
+
   .sv-short {
     flex-grow: 1;
     width: 0;

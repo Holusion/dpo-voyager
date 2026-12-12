@@ -492,6 +492,12 @@ $pad: $canvas-border-width + $main-menu-button-size + 8px;
 ////////////////////////////////////////////////////////////////////////////////
 // AR MODE
 
+// Added to the viewport overlay from the start, and empty until AR starts: as inline elements
+// they'd put an empty line in the overlay, and the browser downloads the web font to size it.
+sv-ar-prompt-container, sv-ar-menu {
+  display: contents;
+}
+
 .sv-ar-prompt {
   flex: 1 1 auto;
   display: flex;

@@ -356,7 +356,10 @@ button, input {
   height: 1rem;
   fill: $color-icon;
 
+  // A block, so the icon doesn't sit on a line of text: a line needs its font's metrics,
+  // and the browser downloads a web font for them even when no character is drawn.
   svg {
+    display: block;
     width: inherit;
     height: inherit;
   }
@@ -376,6 +379,10 @@ button, input {
   }
   .ff-icon {
     display: inline;
+
+    svg {
+      display: inline;
+    }
   }
   .ff-text {
     display: inline;
