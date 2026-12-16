@@ -55,7 +55,6 @@ export default class CVPoseTask extends CVTask
 
     static readonly text: string = "Pose";
     static readonly icon: string = "move";
-    static readonly inTaskBar = false;
     static readonly worksInView = true;
 
     protected static readonly ins = {
