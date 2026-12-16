@@ -93,6 +93,16 @@ Icon.add("record", html`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100
 /** Editors for the active task, shown below the explorer. */
 type EditorId = "article-editor" | "tour-editor" | "state-editor" | "notes";
 
+/** A drag of the peek's slice, from the 3D view (0) to the panels (1). */
+interface IPeekDrag
+{
+    pointerId: number;
+    startX: number;
+    start: number;
+    progress: number;
+    moved: boolean;
+}
+
 @customElement("voyager-story")
 export default class MainView extends CustomElement
 {
@@ -118,7 +128,11 @@ export default class MainView extends CustomElement
      * or the panels a drawer beside the 3D view where there is room for both. */
     private narrow = false;
     private showPanels = false;
-    private viewToggle: HTMLButtonElement = null;
+    /** The out-of-view side keeps a slice of the screen: clicked or dragged, it comes into view. */
+    private peek: HTMLButtonElement = null;
+    private peekDrag: IPeekDrag = null;
+    /** The pointer already toggled, or dragged, the slice: the click that may follow must not toggle again. */
+    private peekClickHandled = false;
 
     protected get taskProvider() {
         return this.application.system.getMainComponent(CVTaskProvider);
@@ -243,18 +257,31 @@ export default class MainView extends CustomElement
         });
 
         // On a narrow screen, the panels slide in from the left and push the 3D view out to the right, or aside
-        // on a screen with room for both. The toggle rides the seam between them: its half on the panels' side
-        // takes them away, its half on the 3D view's side brings them. At the screen's edge, only one shows.
-        const toggle = this.viewToggle = this.dockView.appendElement("button");
-        toggle.type = "button";
-        toggle.classList.add("sv-view-toggle");
-        toggle.innerHTML = `<span class="sv-view-toggle-half"><ff-icon class="sv-view-toggle-back" name="cube"></ff-icon></span>`
-            + `<span class="sv-view-toggle-seam"></span>`
-            + `<span class="sv-view-toggle-half"><ff-icon name="cog"></ff-icon></span>`;
-        toggle.addEventListener("click", () => {
-            this.showPanels = !this.showPanels;
-            this.updateNarrow();
+        // on a screen with room for both. The side out of view keeps a slice of the screen at its edge, under
+        // the peek: clicking it, or dragging it in, brings that side into view. Beside the drawer, the 3D view
+        // stays in view, and the peek is a grip on the drawer's edge that takes it away.
+        const peek = this.peek = this.dockView.appendElement("button");
+        peek.type = "button";
+        peek.classList.add("sv-peek");
+        peek.innerHTML = `<ff-icon name="cog"></ff-icon>`;
+        peek.addEventListener("click", () => {
+            if (this.peekClickHandled) {
+                this.peekClickHandled = false;
+                return;
+            }
+            this.togglePanels();
         });
+        // The slice lies on the screen's edge, where iOS Safari takes a swipe for back or forward, leaving the
+        // scene: a cancelled touchstart keeps the swipe for the slice. Taps then get no click; see onPeekPointerUp.
+        peek.addEventListener("touchstart", event => {
+            if (this.narrow) {
+                event.preventDefault();
+            }
+        }, { passive: false });
+        peek.addEventListener("pointerdown", event => this.onPeekPointerDown(event));
+        peek.addEventListener("pointermove", event => this.onPeekPointerMove(event));
+        peek.addEventListener("pointerup", event => this.onPeekPointerUp(event, true));
+        peek.addEventListener("pointercancel", event => this.onPeekPointerUp(event, false));
 
         this.appendElement(new SaveOverlay(this.application.system));
 
@@ -425,17 +452,128 @@ export default class MainView extends CustomElement
         this.getColumn("navigator").toggleAttribute("inert", narrow && !this.showPanels);
         this.getColumn("explorer").toggleAttribute("inert", narrow && !drawer && this.showPanels);
 
-        // Beside the drawer, the 3D view stays: the toggle closes the drawer rather than bringing the view back.
+        // Beside the drawer, the 3D view stays: the peek closes the drawer rather than bringing the view back.
         // Otherwise it tells whether an editor waits with the 3D view.
-        this.viewToggle.querySelector(".sv-view-toggle-back").setAttribute("name", drawer ? "close" : this.editor ? "pen" : "cube");
+        const icon = !this.showPanels ? "cog" : drawer ? "close" : this.editor ? "pen" : "cube";
+        this.peek.firstElementChild.setAttribute("name", icon);
         const language = this.documentProvider.activeComponent?.setup.language;
         const label = !this.showPanels ? "Show the settings" : drawer ? "Close the settings"
             : this.editor ? "Show the 3D view and the editor" : "Show the 3D view";
-        this.viewToggle.setAttribute("aria-label", language ? language.getUILocalizedString(label) : label);
-        this.viewToggle.title = this.viewToggle.getAttribute("aria-label");
+        this.peek.setAttribute("aria-label", language ? language.getUILocalizedString(label) : label);
+        this.peek.title = this.peek.getAttribute("aria-label");
 
         if (narrow !== wasNarrow) {
             window.dispatchEvent(new Event("resize"));
+        }
+    }
+
+    protected onPeekPointerDown(event: PointerEvent)
+    {
+        this.peekClickHandled = false;
+        if (!this.narrow || !event.isPrimary || event.button !== 0) {
+            return;
+        }
+        this.peek.setPointerCapture(event.pointerId);
+        const start = this.showPanels ? 1 : 0;
+        this.peekDrag = { pointerId: event.pointerId, startX: event.clientX, start, progress: start, moved: false };
+    }
+
+    /** The slice follows the pointer, and both sides with it, once it has moved a few pixels. */
+    protected onPeekPointerMove(event: PointerEvent)
+    {
+        const drag = this.peekDrag;
+        if (!drag || event.pointerId !== drag.pointerId) {
+            return;
+        }
+        const dx = event.clientX - drag.startX;
+        if (!drag.moved) {
+            if (Math.abs(dx) < MainView.peekDragThreshold) {
+                return;
+            }
+            drag.moved = true;
+            this.classList.add("sv-peek-dragging");
+        }
+        // The slice stays under the pointer; the sides follow a little behind it.
+        const travel = this.getPeekTravel() + this.peekSlice;
+        drag.progress = Math.min(1, Math.max(0, drag.start + (travel > 0 ? dx / travel : 0)));
+        this.setPeekProgress(drag.progress);
+    }
+
+    /** Released a quarter of the way or more, the other side comes into view; short of that, it slides back. */
+    protected onPeekPointerUp(event: PointerEvent, commit: boolean)
+    {
+        const drag = this.peekDrag;
+        if (!drag || event.pointerId !== drag.pointerId) {
+            return;
+        }
+        this.peekDrag = null;
+        if (!drag.moved) {
+            // A tap gets no click once its touchstart is cancelled: it toggles here.
+            if (commit && event.pointerType === "touch") {
+                this.handlePeekClick();
+                this.togglePanels();
+            }
+            return;
+        }
+        if (commit) {
+            this.handlePeekClick();
+        }
+        // Clearing the drag's positions and its class together lets the sides slide on from where they were.
+        this.classList.remove("sv-peek-dragging");
+        this.setPeekProgress(null);
+        const show = commit && Math.abs(drag.progress - drag.start) >= 0.25 ? !drag.start : !!drag.start;
+        if (show !== this.showPanels) {
+            this.showPanels = show;
+        }
+        this.updateNarrow();
+    }
+
+    protected togglePanels()
+    {
+        this.showPanels = !this.showPanels;
+        this.updateNarrow();
+    }
+
+    /** Skips the click that may follow the pointer's release, but not a later one, from the keyboard. */
+    protected handlePeekClick()
+    {
+        this.peekClickHandled = true;
+        setTimeout(() => this.peekClickHandled = false, 500);
+    }
+
+    /** How far the sides move between the 3D view and the panels; the slice moves its own width further. */
+    protected getPeekTravel()
+    {
+        const slice = this.peekSlice;
+        return this.classList.contains("sv-drawer") ? this.getColumn("navigator").offsetWidth - slice
+            : this.dockView.clientWidth - 2 * slice;
+    }
+
+    /** The width the out-of-view side keeps on screen; the peek's width while the panels are out of view. */
+    protected get peekSlice()
+    {
+        return parseFloat(getComputedStyle(this).getPropertyValue("--sv-peek-slice")) || 0;
+    }
+
+    /** Places both sides and the slice part of the way from the 3D view (0) to the panels (1); null lets go. */
+    protected setPeekProgress(progress: number | null)
+    {
+        const side = this.getColumn("navigator");
+        const main = this.getColumn("explorer");
+        if (progress === null) {
+            side.style.transform = main.style.transform = main.style.left = this.peek.style.left = "";
+            return;
+        }
+        const slice = this.peekSlice;
+        const travel = this.getPeekTravel();
+        side.style.transform = `translateX(${-travel * (1 - progress)}px)`;
+        this.peek.style.left = `${(travel + slice) * progress}px`;
+        if (this.classList.contains("sv-drawer")) {
+            // Beside the drawer, the 3D view gives the panels their room rather than sliding away.
+            main.style.left = `${slice + travel * progress}px`;
+        }
+        else {
+            main.style.transform = `translateX(${travel * progress}px)`;
         }
     }
 
@@ -502,6 +640,8 @@ export default class MainView extends CustomElement
 
     /** The width of the panels' drawer beside the 3D view; see styles.scss. */
     protected static readonly drawerWidth = 320;
+    /** How far the pointer moves on the slice before it drags rather than clicks. */
+    protected static readonly peekDragThreshold = 6;
 
     protected static readonly layout: IDockElementLayout = {
         type: "strip",
