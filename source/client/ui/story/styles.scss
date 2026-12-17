@@ -932,6 +932,43 @@ $color-component-meta-light: #d9d998;
     margin: 4px 0;
   }
 
+  // the view's commands, under their label
+  .sv-pose-view {
+    flex: 0 0 auto;
+    padding: 0 6px;
+  }
+
+  // the buttons put their text under their icon before the row wraps: their
+  // smallest width is that of the icon and the text on two lines
+  // the delta's selector shows the model's pose in its empty choice: as wide as the row lets it
+  .sv-property-view .sv-property .sv-property-field.sv-pose-delta {
+    max-width: none;
+  }
+  .sv-property-view .sv-property .ff-label.sv-pose-delta-label {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .sv-pose-view-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+
+    .ff-button {
+      flex: 1 1 0;
+      min-width: min-content;
+      flex-wrap: wrap;
+      justify-content: center;
+      column-gap: 6px;
+      padding: 4px 6px;
+
+      .ff-text {
+        white-space: nowrap;
+      }
+    }
+  }
+
+
   .sv-image {
     margin: 4px 0;
 

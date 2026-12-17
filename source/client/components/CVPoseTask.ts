@@ -15,14 +15,13 @@
  * limitations under the License.
  */
 
-import { Vector3, Matrix4, Quaternion, Box3, Camera } from "three";
+import { Vector3, Matrix4, Box3, Camera, Quaternion } from "three";
 
 import { Node, types } from "@ff/graph/Component";
 
-import Viewport from "@ff/three/Viewport";
-
-import RenderQuadView, { EQuadViewLayout, IPointerEvent } from "@ff/scene/RenderQuadView";
+import RenderQuadView, { EQuadViewLayout } from "@ff/scene/RenderQuadView";
 import CRenderer from "@ff/scene/components/CRenderer";
+import { computeLocalBoundingBox } from "@ff/three/helpers";
 
 import NVNode from "../nodes/NVNode";
 
@@ -33,21 +32,25 @@ import PoseTaskView from "../ui/story/PoseTaskView";
 
 ////////////////////////////////////////////////////////////////////////////////
 
+const _mat4a = new Matrix4();
+const _mat4b = new Matrix4();
 const _vec3a = new Vector3();
-const _axis = new Vector3();
-const _mat4 = new Matrix4();
-const _quat0 = new Quaternion();
-const _quat1 = new Quaternion();
+const _vec3b = new Vector3();
+const _quat = new Quaternion();
 const _boundingBox = new Box3();
 const _size = new Vector3();
 
-export enum EPoseManipMode { Off, Translate, Rotate }
+/** Which parts of the node's transform to move into the model's pose. */
+export enum EPoseApply { Position = 1, Rotation = 2 }
 
 /**
  * Provides tools for editing the pose of a model or part.
  * Corresponding view: [[PoseTaskView]].
  *
- * Listens to viewport pointer events to provide interactive move and rotate tools.
+ * The model is moved with its node's transform, the one shown in Settings, using the gizmo
+ * on the selected node. The model's own pose, its placement in the node, stays hidden:
+ * applying the node's position or rotation moves them into it, leaving the model in place.
+ * The node's scale stays on the node: a model's pose has none.
  */
 export default class CVPoseTask extends CVTask
 {
@@ -59,9 +62,16 @@ export default class CVPoseTask extends CVTask
     static readonly usesGizmo = true;
 
     protected static readonly ins = {
-        mode: types.Enum("Pose.Mode", EPoseManipMode, EPoseManipMode.Off),
-        reset: types.Event("Pose.Reset"),
+        applyPosition: types.Event("Pose.ApplyPosition"),
+        applyRotation: types.Event("Pose.ApplyRotation"),
+        resetTransform: types.Event("Pose.ResetTransform"),
+        centerModel: types.Event("Pose.CenterModel"),
+        /** The node's scale as one number, when it is the same on all axes. */
+        itemScale: types.Number("Item.Scale", { preset: 1, precision: 4 }),
+        resetView: types.Event("View.Reset"),
+        fitSelection: types.Event("View.FitSelection"),
         modelUpdated: types.Event("Model.Updated"),
+        nodeScale: types.Scale3("Node.Scale"),
     };
     protected static readonly outs = {
         size: types.Vector3("Model.Size")
@@ -70,15 +80,8 @@ export default class CVPoseTask extends CVTask
     ins = this.addInputs<CVTask, typeof CVPoseTask.ins>(CVPoseTask.ins);
     outs = this.addOutputs<CVTask, typeof CVPoseTask.outs>(CVPoseTask.outs);
 
-    private _viewport: Viewport = null;
-    private _deltaX = 0;
-    private _deltaY = 0;
-    private _90degLock = false;
-    private _accumulatedAngle = 0;
     private _layouts = new Map<RenderQuadView, EQuadViewLayout>();
     private _cameraLayers = new Map<Camera, number>();
-    /** Pose of each model when the task started, restored by the reset event. */
-    private _initialPoses = new Map<CVModel2, { position: number[], rotation: number[] }>();
 
     protected activeModel: CVModel2 = null;
 
@@ -112,9 +115,6 @@ export default class CVPoseTask extends CVTask
 
     activateTask()
     {
-        // start listening to pointer events for interactive move/rotate tools
-        this.system.on<IPointerEvent>(["pointer-down", "pointer-up", "pointer-move"], this.onPointer, this);
-
         // switch to quad view layout
         this.renderer.views.forEach(view => {
             if (view instanceof RenderQuadView) {
@@ -132,16 +132,11 @@ export default class CVPoseTask extends CVTask
         });
 
         super.activateTask();
-        this.recordInitialPose();
         this.activeDocument?.setup.navigation.ins.zoomExtents.set();
     }
 
     deactivateTask()
     {
-        this.ins.mode.setValue(EPoseManipMode.Off);
-        this._deltaX = this._deltaY = this._accumulatedAngle = 0;
-        this._viewport = null;
-        this._initialPoses.clear();
         super.deactivateTask();
 
         // switch back to single view layout
@@ -149,26 +144,54 @@ export default class CVPoseTask extends CVTask
         this._layouts.clear();
         this._cameraLayers.forEach((mask, camera) => camera.layers.mask = mask);
         this._cameraLayers.clear();
-
-        // stop listening to pointer events for interactive move/rotate tools
-        this.system.off<IPointerEvent>(["pointer-down", "pointer-up", "pointer-move"], this.onPointer, this);
     }
 
     update(context)
     {
-        if (this.ins.reset.changed && this.activeModel) {
-            const pose = this._initialPoses.get(this.activeModel);
-            if (pose) {
-                this.activeModel.ins.position.setValue(pose.position.slice());
-                this.activeModel.ins.rotation.setValue(pose.rotation.slice());
-            }
+        const ins = this.ins;
+        if (ins.applyPosition.changed) {
+            this.apply(EPoseApply.Position);
+        }
+        else if (ins.applyRotation.changed) {
+            this.apply(EPoseApply.Rotation);
         }
 
-        if (this.ins.modelUpdated.changed && this.activeModel) {
+        const transform = this.activeModel && this.activeNode.transform;
+        if (ins.resetTransform.changed && transform) {
+            // the node's transform and the model's pose: unlike applying them, this moves the model
+            transform.ins.position.setValue([ 0, 0, 0 ]);
+            transform.ins.rotation.setValue([ 0, 0, 0 ]);
+            transform.ins.scale.setValue([ 1, 1, 1 ]);
+            this.activeModel.ins.position.setValue([ 0, 0, 0 ]);
+            this.activeModel.ins.rotation.setValue([ 0, 0, 0 ]);
+        }
+        if (ins.centerModel.changed && this.activeModel) {
+            this.centerModel();
+        }
+
+        if (ins.itemScale.changed && transform && ins.itemScale.value > 0) {
+            const scale = ins.itemScale.value;
+            transform.ins.scale.setValue([ scale, scale, scale ]);
+        }
+        else if (ins.nodeScale.changed && this.hasUniformScale()) {
+            ins.itemScale.setValue(ins.nodeScale.value[0], true);
+        }
+
+        if (ins.resetView.changed) {
+            this.resetView();
+        }
+        if (ins.fitSelection.changed && this.activeModel) {
+            _boundingBox.makeEmpty().expandByObject(this.activeModel.object3D);
+            this.activeDocument?.setup.navigation.zoomToBox(_boundingBox);
+        }
+
+        if ((ins.modelUpdated.changed || ins.nodeScale.changed) && this.activeModel) {
+            // the model's size along its node's axes, so that turning the node doesn't change it
+            const transform = this.activeNode.transform;
             _boundingBox.makeEmpty();
-            _boundingBox.expandByObject(this.activeModel.object3D);
-            _boundingBox.getSize(_size);
-            _size.toArray(this.outs.size.value);
+            computeLocalBoundingBox(this.activeModel.object3D, _boundingBox, transform.object3D);
+            _boundingBox.getSize(_size).multiply(_vec3a.fromArray(transform.ins.scale.value)).toArray(this.outs.size.value);
+            this.outs.size.value.forEach((value, i, size) => size[i] = Math.abs(value));
             this.outs.size.set();
 
             if (ENV_DEVELOPMENT) {
@@ -176,74 +199,126 @@ export default class CVPoseTask extends CVTask
             }
         }
 
-        // mode property has changed
         return true;
     }
 
-    tick()
+    /** Whether the active node's scale is the same on all axes, and can be shown as one number. */
+    hasUniformScale()
     {
-        if (!this.isActiveTask) {
+        const transform = this.activeModel && this.activeNode.transform;
+        if (!transform) {
             return false;
         }
+        const [ x, y, z ] = transform.ins.scale.value;
+        return Math.abs(x - y) <= 1e-6 * Math.abs(x) && Math.abs(x - z) <= 1e-6 * Math.abs(x);
+    }
 
-        const mode = this.ins.mode.value;
+    /**
+     * Turns the main view back to the document's saved orientation, and fits the content
+     * in all views. The other views' orientations are fixed.
+     */
+    protected resetView()
+    {
+        const setup = this.activeDocument?.setup;
+        if (!setup) {
+            return;
+        }
+        const navigation = setup.navigation.ins;
+        navigation.orbit.setValue((setup.savedNavigation?.orbit?.orbit ?? navigation.orbit.schema.preset).slice());
+        navigation.zoomExtents.set();
+    }
 
-        if (mode === EPoseManipMode.Off || !this.activeModel) {
-            return false;
+    /**
+     * Moves the active node so that its model's bounds are centered on the scene's origin.
+     * Like the gizmo, this changes the node's position, not the model's pose.
+     */
+    protected centerModel()
+    {
+        const object = this.activeNode.transform.object3D;
+        _boundingBox.makeEmpty().expandByObject(this.activeModel.object3D);
+        if (_boundingBox.isEmpty()) {
+            return;
         }
 
-        const deltaX = this._deltaX;
-        const deltaY = this._deltaY;
+        // the node moves the model along with it: its origin moves by the opposite of the center
+        const center = _boundingBox.getCenter(_vec3a);
+        const origin = _vec3b.setFromMatrixPosition(object.matrixWorld).sub(center);
+        if (object.parent) {
+            object.parent.worldToLocal(origin);
+        }
+        this.activeNode.transform.ins.position.setValue(origin.toArray());
+    }
 
-        if (deltaX === 0 && deltaY === 0) {
-            return false;
+    /**
+     * Whether the given parts of the active node's transform can be moved into its model's pose.
+     * The node keeps its scale, which a model's pose doesn't have: with a different scale on each
+     * axis, the node's rotation can't be moved, the model would come out skewed.
+     */
+    canApply(parts: EPoseApply)
+    {
+        return !!this.computeApplyOffset(parts, _mat4a);
+    }
+
+    /**
+     * Resets the given parts of the active node's transform, moving them into the model's pose and
+     * into the transforms of the node's children, so that nothing moves in the scene.
+     */
+    apply(parts: EPoseApply)
+    {
+        const offset = this.computeApplyOffset(parts, _mat4a);
+        if (!offset) {
+            return;
         }
 
-        this._deltaX = this._deltaY = 0;
+        const model = this.activeModel;
+        const transform = this.activeNode.transform;
 
-        const camera = this._viewport.camera;
+        model.setFromMatrix(_mat4b.multiplyMatrices(offset, model.object3D.matrix));
 
-        if (!camera || !camera.isOrthographicCamera) {
-            return false;
+        for (const child of transform.children) {
+            child.setPropertiesFromMatrix(_mat4b.multiplyMatrices(offset, child.object3D.matrix));
         }
 
-        camera.matrixWorld.decompose(_vec3a, _quat0, _vec3a);
+        if (parts & EPoseApply.Position) {
+            transform.ins.position.setValue([ 0, 0, 0 ]);
+        }
+        if (parts & EPoseApply.Rotation) {
+            transform.ins.rotation.setValue([ 0, 0, 0 ]);
+        }
+    }
 
-        if (mode === EPoseManipMode.Rotate) {
-            // convert accumulated pointer movement to rotation angle
-            let angle = (deltaX - deltaY) * 0.002;
+    /**
+     * What the node's transform does past what it keeps: N'⁻¹·N, where N' is the node's transform
+     * once the given parts are reset. Null when there is no model, or when this would scale or skew
+     * the model, which its pose can't do.
+     */
+    protected computeApplyOffset(parts: EPoseApply, result: Matrix4): Matrix4 | null
+    {
+        const transform = this.activeModel && this.activeNode.transform;
+        if (!transform) {
+            return null;
+        }
 
-            if(this._90degLock) {
-                this._accumulatedAngle += angle*2;
-                let result = Math.abs(this._accumulatedAngle) + (Math.PI/4.0);
-                result -= result % (Math.PI/2.0);
+        const object3D = transform.object3D;
+        object3D.updateMatrix();
 
-                if(result != 0) {
-                    angle = this._accumulatedAngle > 0 ? result : -result;
-                    this._accumulatedAngle = 0;
-                }
-                else {
-                    return;
-                }
+        const position = parts & EPoseApply.Position ? _vec3a.set(0, 0, 0) : object3D.position;
+        const rotation = parts & EPoseApply.Rotation ? _quat.identity() : object3D.quaternion;
+        result.compose(position, rotation, object3D.scale).invert().multiply(object3D.matrix);
+
+        // only a rotation and a translation are left
+        result.decompose(_vec3a, _quat, _vec3b);
+        if (Math.abs(_vec3b.x - 1) > 1e-6 || Math.abs(_vec3b.y - 1) > 1e-6 || Math.abs(_vec3b.z - 1) > 1e-6) {
+            return null;
+        }
+        const linear = _mat4b.makeRotationFromQuaternion(_quat).elements;
+        for (const i of [ 0, 1, 2, 4, 5, 6, 8, 9, 10 ]) {
+            if (Math.abs(linear[i] - result.elements[i]) > 1e-6) {
+                return null;
             }
-
-            // generate rotation matrix
-            _axis.set(0, 0, -1).applyQuaternion(_quat0);
-            _quat1.setFromAxisAngle(_axis, angle);
-            _mat4.makeRotationFromQuaternion(_quat1);
-        }
-        else {
-            // transform pointer movement to world scale, generate translation matrix
-            const f = camera.size / this._viewport.height;
-            _axis.set(deltaX * f, -deltaY * f, 0).applyQuaternion(_quat0);
-            _mat4.identity().setPosition(_axis);
         }
 
-        // multiply delta transform with current model pose transform
-        _mat4.multiply(this.activeModel.object3D.matrix);
-        this.activeModel.setFromMatrix(_mat4);
-
-        return true;
+        return result;
     }
 
     protected onActiveNode(previous: NVNode, next: NVNode)
@@ -252,52 +327,15 @@ export default class CVPoseTask extends CVTask
             this.ins.modelUpdated.unlinkFrom(this.activeModel.outs.updated);
         }
 
+        this.ins.nodeScale.unlink();
         this.activeModel = next && next.model;
 
         if (this.activeModel) {
             this.ins.modelUpdated.linkFrom(this.activeModel.outs.updated);
+            this.ins.nodeScale.linkFrom(next.transform.ins.scale);
             this.ins.modelUpdated.set();
 
             this.selection.selectComponent(this.activeModel);
-            this.recordInitialPose();
-        }
-    }
-
-    /** Records the active model's pose the first time it is selected while the task is active. */
-    protected recordInitialPose()
-    {
-        const model = this.activeModel;
-        if (this.isActiveTask && model && !this._initialPoses.has(model)) {
-            this._initialPoses.set(model, {
-                position: model.ins.position.value.slice(),
-                rotation: model.ins.rotation.value.slice(),
-            });
-        }
-    }
-
-    protected onPointer(event: IPointerEvent)
-    {
-        if (this.ins.mode.value === EPoseManipMode.Off || !this.activeModel) {
-            return;
-        }
-
-        // check pointer events if left button is down
-        if (event.originalEvent.buttons === 1) {
-
-            if (event.type === "pointer-move") {
-                // modify speed multiplier according to modifier keys pressed (ctrl = 0.1, shift = 10)
-                const speed = event.ctrlKey ? 0.1 : (event.shiftKey ? 10 : 1);
-
-                this._90degLock = event.altKey ? true : false;
-
-                // accumulate motion in deltaX/deltaY
-                this._deltaX += event.movementX * speed;
-                this._deltaY += event.movementY * speed;
-                this._viewport = event.viewport;
-
-                // mark event as handled
-                event.stopPropagation = true;
-            }
         }
     }
 }
