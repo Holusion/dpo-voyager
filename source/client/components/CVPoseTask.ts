@@ -56,6 +56,7 @@ export default class CVPoseTask extends CVTask
     static readonly text: string = "Pose";
     static readonly icon: string = "move";
     static readonly worksInView = true;
+    static readonly usesGizmo = true;
 
     protected static readonly ins = {
         mode: types.Enum("Pose.Mode", EPoseManipMode, EPoseManipMode.Off),

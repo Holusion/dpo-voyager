@@ -36,6 +36,7 @@ export default class CVToursTask extends CVTask
 
     static readonly text: string = "Tours";
     static readonly icon: string = "globe";
+    static readonly usesGizmo = true;
 
     protected static readonly ins = {
         createTour: types.Event("Tours.Create"),

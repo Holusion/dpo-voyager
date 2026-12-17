@@ -60,6 +60,8 @@ export default class CVTask extends CVNodeObserver
     static readonly inTaskBar: boolean = true;
     /** Tasks done in the 3D view rather than in their panel; a narrow screen shows them the 3D view. */
     static readonly worksInView: boolean = false;
+    /** Tasks moving and turning nodes in the 3D view: the selected node gets a gizmo instead of its axes. */
+    static readonly usesGizmo: boolean = false;
 
     protected static readonly taskIns = {
     };
@@ -79,6 +81,9 @@ export default class CVTask extends CVNodeObserver
     }
     get worksInView() {
         return (this.constructor as typeof CVTask).worksInView;
+    }
+    get usesGizmo() {
+        return (this.constructor as typeof CVTask).usesGizmo;
     }
     /** The node the task works on, named in the task panel's title. */
     get subject(): NVNode {

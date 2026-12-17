@@ -49,6 +49,21 @@ export interface IPointerEvent extends IManipPointerEvent, IBaseEvent { }
 export interface ITriggerEvent extends IManipTriggerEvent, IBaseEvent { }
 export interface IKeyboardEvent extends IManipKeyboardEvent, IBaseEvent { }
 
+/**
+ * A component drawing something over the scene that takes the pointer
+ * before the objects under it, such as the handles of a gizmo.
+ * Register it in [[CRenderer.pointerOverlays]].
+ */
+export interface IPointerOverlay extends Component
+{
+    /**
+     * Called on each primary pointer-down, before the scene is picked. Returns the object hit,
+     * or null to let the scene be picked. When an object is returned, the event and the rest
+     * of the gesture go to the overlay component, as if it had been picked.
+     */
+    hitOverlay(event: IPointerEvent, camera: Camera): Object3D | null;
+}
+
 export default class RenderView extends Publisher implements IManip
 {
     readonly system: System;
@@ -254,7 +269,7 @@ export default class RenderView extends Publisher implements IManip
             if (component) {
                 component.emit(viewEvent);
 
-                const hierarchy = component.getComponent(CHierarchy);
+                const hierarchy = component.getComponent(CHierarchy, true);
                 if (!viewEvent.stopPropagation && hierarchy) {
                     hierarchy.propagateUp(false, true, viewEvent);
                 }
@@ -291,7 +306,7 @@ export default class RenderView extends Publisher implements IManip
             if (component) {
                 component.emit(viewEvent);
 
-                const hierarchy = component.getComponent(CHierarchy);
+                const hierarchy = component.getComponent(CHierarchy, true);
                 if (!viewEvent.stopPropagation && hierarchy) {
                     hierarchy.propagateUp(false, true, viewEvent);
                 }
@@ -329,7 +344,7 @@ export default class RenderView extends Publisher implements IManip
             if (component) {
                 component.emit(viewEvent);
 
-                const hierarchy = component.getComponent(CHierarchy);
+                const hierarchy = component.getComponent(CHierarchy, true);
                 if (!viewEvent.stopPropagation && hierarchy) {
                     hierarchy.propagateUp(false, true, viewEvent);
                 }
@@ -406,7 +421,20 @@ export default class RenderView extends Publisher implements IManip
             object3D = null;
             component = null;
 
-            if (scene && camera) {
+            // overlays drawn over the scene take the pointer first
+            const overlays = this.rendererComponent.pointerOverlays;
+            const viewCamera = event.type === "pointer-down" && overlays.size > 0 && viewport.updateCamera(camera);
+            if (viewCamera) {
+                for (const overlay of overlays) {
+                    object3D = overlay.hitOverlay(viewEvent as IPointerEvent, viewCamera);
+                    if (object3D) {
+                        component = overlay;
+                        break;
+                    }
+                }
+            }
+
+            if (scene && camera && !component) {
                 object3D = this.picker.pickObject(scene, camera, event);
                 if (object3D === undefined) {
                     if (ENV_DEVELOPMENT) {
