@@ -105,54 +105,28 @@ voyager-story {
   font-size: 16px; //0.85rem;
   line-height: 1.35;
 
-  // Capture overlays the square the thumbnail renders: cameras keep their vertical field of view,
-  // so it spans the viewport's height, centered. The grid splits it in thirds.
+  // Capture overlays the square the thumbnail renders: the field of view spans the viewport's
+  // shorter side, so the square is the largest that fits, centered. The grid splits it in thirds.
+  // A square image, contained, has that size whatever the viewport's shape.
   &.sv-capture-active .sv-explorer-viewport::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 50%;
-    height: 100%;
-    aspect-ratio: 1;
-    transform: translateX(-50%);
-    box-sizing: border-box;
     $opacity: 0.4;
     $grid: rgba(common.$color-text, $opacity);
-    border: 2px solid rgba(common.$color-error, $opacity);
-    background:
-      linear-gradient($grid, $grid) 33.333% 0 / 1px 100% no-repeat,
-      linear-gradient($grid, $grid) 66.667% 0 / 1px 100% no-repeat,
-      linear-gradient($grid, $grid) 0 33.333% / 100% 1px no-repeat,
-      linear-gradient($grid, $grid) 0 66.667% / 100% 1px no-repeat;
+    $border: rgba(common.$color-error, $opacity);
+    // strokes keep their width in pixels; the border's outer half is cut off
+    $square: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 3 3'>"
+      + "<path d='M1 0V3M2 0V3M0 1H3M0 2H3' stroke='#{$grid}' stroke-width='1' vector-effect='non-scaling-stroke'/>"
+      + "<rect width='3' height='3' fill='none' stroke='#{$border}' stroke-width='4' vector-effect='non-scaling-stroke'/>"
+      + "</svg>";
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: url("data:image/svg+xml;utf8,#{$square}") center / contain no-repeat;
     pointer-events: none;
     z-index: 1;
   }
 }
 
 voyager-story {
-  // Capture overlays the square the thumbnail renders: cameras keep their vertical field of view,
-  // so it spans the viewport's height, centered. The grid splits it in thirds.
-  &.sv-capture-active .sv-explorer-viewport::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 50%;
-    height: 100%;
-    aspect-ratio: 1;
-    transform: translateX(-50%);
-    box-sizing: border-box;
-    $opacity: 0.4;
-    $grid: rgba(common.$color-text, $opacity);
-    border: 2px solid rgba(common.$color-error, $opacity);
-    background:
-      linear-gradient($grid, $grid) 33.333% 0 / 1px 100% no-repeat,
-      linear-gradient($grid, $grid) 66.667% 0 / 1px 100% no-repeat,
-      linear-gradient($grid, $grid) 0 33.333% / 100% 1px no-repeat,
-      linear-gradient($grid, $grid) 0 66.667% / 100% 1px no-repeat;
-    pointer-events: none;
-    z-index: 1;
-  }
-
   // Flashes when Save captures the scene state; see CaptureFeedback.
   .sv-capture-flash {
     position: absolute;

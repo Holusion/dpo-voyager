@@ -233,7 +233,8 @@ export default class CVPoseTask extends CVTask
         }
         else {
             // transform pointer movement to world scale, generate translation matrix
-            const f = camera.size / this._viewport.height;
+            // size spans the viewport's shorter side
+            const f = camera.size / Math.min(this._viewport.width, this._viewport.height);
             _axis.set(deltaX * f, -deltaY * f, 0).applyQuaternion(_quat0);
             _mat4.identity().setPosition(_axis);
         }
