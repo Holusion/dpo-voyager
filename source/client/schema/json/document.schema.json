@@ -140,7 +140,7 @@
                     "properties": {
                         "yfov": {
                             "type": "number",
-                            "description": "The floating-point vertical field of view in radians.",
+                            "description": "The field of view in degrees, across the viewport's shorter side: vertical if the viewport is wider than high, horizontal otherwise.",
                             "exclusiveMinimum": 0.0
                         },
                         "aspectRatio": {
@@ -174,7 +174,7 @@
                         },
                         "ymag": {
                             "type": "number",
-                            "description": "The floating-point vertical magnification of the view. Must not be zero."
+                            "description": "The extent of the view across the viewport's shorter side: vertical if the viewport is wider than high, horizontal otherwise. Must not be zero."
                         },
                         "znear": {
                             "type": "number",

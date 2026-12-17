@@ -104,6 +104,7 @@ export interface ICamera
  */
 export interface IPerspectiveCameraProps
 {
+    /** Field of view in degrees, across the viewport's shorter side (vertical in a landscape viewport) */
     yfov: number;
     znear?: number;
     zfar?: number;
@@ -114,6 +115,7 @@ export interface IPerspectiveCameraProps
  */
 export interface IOrthographicCameraProps
 {
+    /** Extent of the view across the viewport's shorter side (vertical in a landscape viewport) */
     ymag: number;
     znear?: number;
     zfar?: number;

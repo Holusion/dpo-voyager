@@ -104,7 +104,6 @@ export default class CVOrbitNavigation extends CObject3D
         autoRotationSpeed: types.Number("Navigation.AutoRotationSpeed", 10),
         mode: types.Enum("Navigation.Mode", ENavigationType, ENavigationType.Orbit),
         zoomExtents: types.Event("Settings.ZoomExtents"),
-        autoZoom: types.Boolean("Settings.AutoZoom", true),
         orbit: types.Vector3("Current.Orbit", [ -25, -25, 0 ]),
         offset: types.Vector3("Current.Offset", [ 0, 0, 100 ]),
         pivot: types.Vector3("Current.Pivot", [ 0, 0, 0 ]),
@@ -117,6 +116,12 @@ export default class CVOrbitNavigation extends CObject3D
     };
 
     ins = this.addInputs<CObject3D, typeof CVOrbitNavigation.ins>(CVOrbitNavigation.ins);
+
+    /**
+     * Zoom to the scene's extents as it loads. Only for a scene without a saved camera:
+     * one that has a camera is shown as saved.
+     */
+    autoZoom = true;
 
     private _controller = new CameraController();
     private _scene: CScene = null;
@@ -145,7 +150,6 @@ export default class CVOrbitNavigation extends CObject3D
             this.ins.orbit,
             this.ins.offset,
             this.ins.pivot,
-            this.ins.autoZoom,
             this.ins.autoRotation,
             this.ins.autoRotationSpeed,
             this.ins.lightsFollowCamera,
@@ -291,7 +295,7 @@ export default class CVOrbitNavigation extends CObject3D
                 scene.update(null);
             }
             this._modelBoundingBox = scene.outs.boundingBox.value;
-            if(this._isAutoZooming && (!this.ins.autoZoom.value || this._modelBoundingBox.isEmpty())) {
+            if(this._isAutoZooming && (!this.autoZoom || this._modelBoundingBox.isEmpty())) {
                 /*edge case when loaded event triggers before document parsing */
             }
             else {
@@ -432,7 +436,6 @@ export default class CVOrbitNavigation extends CObject3D
 
         ins.copyValues({
             enabled: data.enabled ?? ins.enabled.schema.preset,
-            autoZoom: data.autoZoom ?? ins.autoZoom.schema.preset,
             autoRotation: !!data.autoRotation,
             autoRotationSpeed: data.autoRotationSpeed !== undefined ? data.autoRotationSpeed : ins.autoRotationSpeed.schema.preset,
             lightsFollowCamera: data.lightsFollowCamera ?? ins.lightsFollowCamera.schema.preset,
@@ -446,7 +449,9 @@ export default class CVOrbitNavigation extends CObject3D
             maxOffset: orbit.maxOffset ? _replaceNull(orbit.maxOffset, Infinity) : ins.maxOffset.schema.preset,
         });
 
-        if (this.ins.autoZoom.value) {
+        // the camera is saved as an offset from the pivot: orbit angles alone don't place it
+        this.autoZoom = !orbit.offset;
+        if (this.autoZoom) {
             this.ins.zoomExtents.set();
             this._isAutoZooming = true;
         }
@@ -458,7 +463,6 @@ export default class CVOrbitNavigation extends CObject3D
         const data: Partial<INavigation> = {};
 
         data.enabled = ins.enabled.value;
-        data.autoZoom = ins.autoZoom.value;
         data.autoRotation = ins.autoRotation.value;
         data.autoRotationSpeed = ins.autoRotationSpeed.value;
         data.lightsFollowCamera = ins.lightsFollowCamera.value;
@@ -467,13 +471,16 @@ export default class CVOrbitNavigation extends CObject3D
 
         data.orbit = {
             orbit: ins.orbit.cloneValue(),
-            offset: ins.offset.cloneValue(),
-            pivot: ins.pivot.cloneValue(),
             minOrbit: ins.minOrbit.cloneValue(),
             maxOrbit: ins.maxOrbit.cloneValue(),
             minOffset: ins.minOffset.cloneValue(),
             maxOffset: ins.maxOffset.cloneValue(),
         };
+        // a scene zooms to its extents until a camera is saved for it
+        if (!this.autoZoom) {
+            data.orbit.offset = ins.offset.cloneValue();
+            data.orbit.pivot = ins.pivot.cloneValue();
+        }
 
         return data as INavigation;
     }
@@ -699,7 +706,7 @@ export default class CVOrbitNavigation extends CObject3D
 
     protected onLoadingCompleted(isLoading: boolean)
     {
-        if (this.ins.autoZoom.value && (!this._hasChanged || !this._hasZoomed)) {
+        if (this.autoZoom && (!this._hasChanged || !this._hasZoomed)) {
             this.ins.zoomExtents.set();
             this._isAutoZooming = true;
         }

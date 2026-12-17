@@ -34,7 +34,7 @@ export default class CCamera extends CObject3D
         rotation: types.Vector3("Transform.Rotation"),
         order: types.Enum("Transform.Order", ERotationOrder, ERotationOrder.ZYX),
         projection: types.Enum("Projection.Type", EProjection, EProjection.Perspective),
-        fov: types.Number("Projection.FovY", 52),
+        fov: types.Number("Projection.Fov", 52),
         size: types.Number("Projection.Size", 20),
         zoom: types.Number("Projection.Zoom", 1),
         near: types.Number("Frustum.ZNear", 0.01),

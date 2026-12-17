@@ -46,8 +46,14 @@ export default class UniversalCamera extends Camera
     isOrthographicCamera: boolean;
     isUniversalCamera = true;
 
+    /**
+     * Perspective: field of view, in degrees, across the viewport's shorter side.
+     * Whatever the aspect, a square view of this angle is in view.
+     */
     fov = 50;
+    /** Orthographic: extent of the view across the viewport's shorter side. */
     size = 20;
+    /** Viewport width over height */
     aspect = 1;
     distance = 20;
     zoom = 1;
@@ -103,17 +109,26 @@ export default class UniversalCamera extends Camera
         this.updateMatrix();
     }
 
+    /**
+     * The viewport's height over its shorter side: 1 if it is wider than high.
+     * fov and size span the shorter side, so this scales them to the viewport's height.
+     */
+    getHeightFactor()
+    {
+        return 1 / Math.min(this.aspect, 1);
+    }
+
     setFocalLength(focalLength: number)
     {
-        const vExtentSlope = 0.5 * this.getFilmHeight() / focalLength;
-        this.fov = MathUtils.RAD2DEG * 2 * Math.atan(vExtentSlope);
+        const extentSlope = 0.5 * this.getFilmShortSide() / focalLength;
+        this.fov = MathUtils.RAD2DEG * 2 * Math.atan(extentSlope);
         this.updateProjectionMatrix();
     }
 
     getFocalLength()
     {
-        const vExtentSlope = Math.tan(MathUtils.DEG2RAD * 0.5 * this.fov);
-        return 0.5 * this.getFilmHeight() / vExtentSlope;
+        const extentSlope = Math.tan(MathUtils.DEG2RAD * 0.5 * this.fov);
+        return 0.5 * this.getFilmShortSide() / extentSlope;
     }
 
     getEffectiveFOV()
@@ -130,6 +145,12 @@ export default class UniversalCamera extends Camera
     getFilmHeight()
     {
         return this.filmGauge / Math.max(this.aspect, 1);
+    }
+
+    /** The film's shorter side, which the field of view spans. */
+    getFilmShortSide()
+    {
+        return Math.min(this.getFilmWidth(), this.getFilmHeight());
     }
 
     setViewOffset(viewportWidth: number, viewportHeight: number,
@@ -168,14 +189,15 @@ export default class UniversalCamera extends Camera
         _box.getSize(_size);
         _box.getCenter(_center);
 
+        // the object's extent along the viewport's height
         const objectSize = Math.max(_size.x / this.aspect, _size.y);
         _translation.set(-_center.x, -_center.y, 0);
 
         if (this.isPerspectiveCamera) {
-            _translation.z = _size.z / (2 * Math.tan(this.fov * math.DEG2RAD * 0.5));
+            _translation.z = _size.z / (2 * Math.tan(this.fov * math.DEG2RAD * 0.5) * this.getHeightFactor());
         }
         else {
-            this.size = objectSize * 0.5;
+            this.size = objectSize * 0.5 / this.getHeightFactor();
             _translation.z = _size.z * 2;
             this.far = Math.max(this.far, _translation.z * 2);
         }
@@ -196,8 +218,11 @@ export default class UniversalCamera extends Camera
         const zoom = this.zoom;
         const view = this.view;
 
+        // fov and size span the viewport's shorter side
+        const heightFactor = this.getHeightFactor();
+
         if (this.isOrthographicCamera) {
-            const size = this.size;
+            const size = this.size * heightFactor;
 
             const dy = size / (2 * zoom);
             const dx = dy * aspect;
@@ -223,7 +248,7 @@ export default class UniversalCamera extends Camera
             this.projectionMatrix.makeOrthographic(left, right, top, bottom, near, far);
         }
         else {
-            let top = near * Math.tan(MathUtils.DEG2RAD * 0.5 * this.fov) / zoom;
+            let top = near * Math.tan(MathUtils.DEG2RAD * 0.5 * this.fov) * heightFactor / zoom;
             let height = 2 * top;
             let width = aspect * height;
             let left = -0.5 * width;

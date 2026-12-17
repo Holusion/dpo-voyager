@@ -367,13 +367,15 @@ export default class CameraController implements IManip
         offset.x = 0;
         offset.y = 0;
 
+        // the box's extent along the viewport's height, and the camera's view of it
         const size = Math.max(_vec3a.x / camera.aspect, _vec3a.y);
+        const heightFactor = camera.getHeightFactor();
 
         if (camera.isOrthographicCamera) {
-            offset.z = size * 1.1; // add some padding
+            offset.z = size * 1.1 / heightFactor; // add some padding
         }
         else {
-            const fovFactor = 1 / (2 * Math.tan(camera.fov * math.DEG2RAD * 0.5));
+            const fovFactor = 1 / (2 * Math.tan(camera.fov * math.DEG2RAD * 0.5) * heightFactor);
             offset.z = (size * fovFactor + _vec3a.z * 0.25 /* was 0.5 */);
         }
 
@@ -599,12 +601,12 @@ export default class CameraController implements IManip
 
         if (this.offsetEnabled) {
             if (this.controllerMode === EControllerMode.Orbit) {
-                // Convert pixel deltas to world units at the pivot's distance.
-                // ortho: offset.z is the camera's vertical size, so the ratio is already world/pixel.
+                // Convert pixel deltas to world units at the pivot's distance: the view's extent
+                // across the viewport's shorter side (ortho: offset.z is the camera's size), scaled to its height.
                 const { offset, camera } = this;
                 const factor = (camera.isOrthographicCamera
                     ? offset.z
-                    : offset.z * 2 * Math.tan(camera.fov * math.DEG2RAD * 0.5)) / this.viewportHeight;
+                    : offset.z * 2 * Math.tan(camera.fov * math.DEG2RAD * 0.5)) * camera.getHeightFactor() / this.viewportHeight;
 
                 // the pivot moves with the camera and stays in place on screen
                 this.panPivot(-dX * factor, dY * factor);
