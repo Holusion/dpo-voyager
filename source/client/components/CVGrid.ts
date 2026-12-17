@@ -18,7 +18,7 @@
 import { Vector3, Matrix4, Box3, Color } from "three";
 
 import Viewport from "@ff/three/Viewport";
-import ThreeGrid, { IGridProps } from "@ff/three/Grid";
+import ThreeGrid, { IGridAxes, IGridProps } from "@ff/three/Grid";
 
 import { types } from "@ff/graph/Component";
 import CObject3D, { IRenderContext } from "@ff/scene/components/CObject3D";
@@ -34,8 +34,30 @@ import CVTape from "./CVTape";
 const _vec3a = new Vector3();
 const _vec3b = new Vector3();
 
+const _box = new Box3();
+
 const _matRotationOffset = new Matrix4().makeRotationX(Math.PI * 0.5);
 const _matIdentity = new Matrix4();
+
+/** The world's axes in their colors, by index. */
+const _worldAxes = [ ThreeGrid.axes.x, ThreeGrid.axes.y, ThreeGrid.axes.z ];
+
+/** The color of the world axis closest to the given direction. */
+function worldAxisColor(direction: Vector3)
+{
+    const x = Math.abs(direction.x), y = Math.abs(direction.y), z = Math.abs(direction.z);
+    return _worldAxes[x >= y && x >= z ? 0 : (y >= z ? 1 : 2)];
+}
+
+/** The main step for a model of the given size: a power of ten, at least 1, with the size at most 5 steps. */
+function naturalStep(size: number)
+{
+    let step = 1;
+    while (size / step > 5) {
+        step *= 10;
+    }
+    return step;
+}
 
 
 export default class CVGrid extends CObject3D
@@ -57,6 +79,8 @@ export default class CVGrid extends CObject3D
 
     protected static readonly gridOuts = {
         size: types.Number("Size"),
+        /** Distance between main lines. */
+        step: types.Number("Step"),
         units: types.Enum("Units", EUnitType),
     };
 
@@ -82,6 +106,9 @@ export default class CVGrid extends CObject3D
     }
 
     private _lastViewport: Viewport = null;
+    /** Axes shown in views with their own camera, looking along a world axis. */
+    private _viewAxes: IGridAxes = { x: ThreeGrid.axes.x, z: ThreeGrid.axes.z, y: null };
+    private _propsKey = "";
     private _gridProps: IGridProps = {
         size: 20,
         mainDivisions: 2,
@@ -139,42 +166,47 @@ export default class CVGrid extends CObject3D
                 const box = scene.outs.boundingBox.value;
                 const units = scene.ins.units.value;
 
+                // the step keeps to the size of the models, which moving them doesn't change
+                const step = this.computeStep(scene, units);
+
+                // the grid is centered on the scene's origin: it grows by main steps to reach models away from it
                 box.getSize(_vec3a as unknown as Vector3);
-                let size = Math.max(_vec3a.x, _vec3a.y, _vec3a.z);
-                let f = 1;
-
-                while (size / f > 5) {
-                    f = f * 10;
-                }
-
-                size = Math.ceil(size / f) * f * 2;
+                const extent = Math.max(_vec3a.x, _vec3a.y, _vec3a.z,
+                    2 * Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z));
+                const size = Math.max(Math.ceil(extent / step), 1) * step * 2;
 
                 if (ENV_DEVELOPMENT) {
-                    console.log("CVGrid.update - grid size = %s %s", size, EUnitType[units]);
+                    console.log("CVGrid.update - grid size = %s %s, step %s", size, EUnitType[units], step);
                 }
 
                 props.size = size;
                 this.outs.size.setValue(size);
+                this.outs.step.setValue(step);
                 this.outs.units.setValue(units);
 
-                props.mainDivisions = size / f;
+                props.mainDivisions = size / step;
                 props.subDivisions = 10;
 
                 _vec3b.set(0, box.min.y, 0);
 
                 // update tape measurement to first major gridlines
                 this.tape.ins.startPosition.setValue([-size/2, box.min.y+(size/100), -size/2-(size/100)]);
-                this.tape.ins.endPosition.setValue([(-size/2)+(size/props.mainDivisions), box.min.y+(size/100), -size/2-(size/100)]);
+                this.tape.ins.endPosition.setValue([(-size/2)+step, box.min.y+(size/100), -size/2-(size/100)]);
             }
 
             props.axesEnabled = ins.axesEnabled.value;
 
+            // while a model is dragged, the grid only changes when it grows by a step
+            const propsKey = [ props.size, props.mainDivisions, props.subDivisions, props.axesEnabled,
+                (props.mainColor as Color).getHex(), (props.subColor as Color).getHex() ].join("/");
+
             if (!this.object3D) {
                 this.object3D = new ThreeGrid(props);
             }
-            else {
+            else if (propsKey !== this._propsKey) {
                 this.grid.update(props);
             }
+            this._propsKey = propsKey;
 
             if (ins.boundingBox.changed) {
                 this.grid.position.copy(_vec3b);
@@ -198,6 +230,33 @@ export default class CVGrid extends CObject3D
         return true;
     }
 
+    /**
+     * The distance between main lines, from the size of the largest model. It stays as it is while
+     * that size keeps within a factor 4 of the range it is chosen for, so that turning a model
+     * doesn't change it, and in a new scene unit.
+     */
+    protected computeStep(scene: CVScene, units: EUnitType): number
+    {
+        let size = 0;
+        for (const model of scene.models) {
+            _box.makeEmpty().expandByObject(model.object3D);
+            if (!_box.isEmpty()) {
+                _box.getSize(_vec3a);
+                size = Math.max(size, _vec3a.x, _vec3a.y, _vec3a.z);
+            }
+        }
+        if (size === 0) {
+            scene.outs.boundingBox.value.getSize(_vec3a);
+            size = Math.max(_vec3a.x, _vec3a.y, _vec3a.z);
+        }
+
+        const step = this.outs.step.value;
+        const keep = step > 0 && units === this.outs.units.value
+            && size / step <= 20 && (step === 1 || size / step > 0.125);
+
+        return keep ? step : naturalStep(size);
+    }
+
     preRender(context: IRenderContext)
     {
         const viewport = context.viewport;
@@ -209,18 +268,17 @@ export default class CVGrid extends CObject3D
             const vpCamera = context.viewport.camera;
 
             if (vpCamera) {
-                if(this._gridProps.axesEnabled != false) {
-                    this._gridProps.axesEnabled = false;
-                    this.grid.update(this._gridProps);
-                }
-                
+                // facing the view: its center lines are the world axes it looks across
                 gridObject.matrix.extractRotation(vpCamera.matrixWorld).multiply(_matRotationOffset);
+
+                const axes = this._viewAxes;
+                axes.x = worldAxisColor(_vec3a.set(1, 0, 0).transformDirection(gridObject.matrix));
+                axes.z = worldAxisColor(_vec3a.set(0, 0, 1).transformDirection(gridObject.matrix));
+                this.grid.setAxes(axes);
             }
             else {
                 gridObject.matrix.extractRotation(_matIdentity);
-
-                this._gridProps.axesEnabled = true;
-                this.grid.update(this._gridProps);
+                this.grid.setAxes(ThreeGrid.axes);
             }
 
             gridObject.updateMatrixWorld(true);
