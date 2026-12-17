@@ -24,6 +24,7 @@ import CObject3D, { Node, types } from "@ff/scene/components/CObject3D";
 import CameraController, { EControllerMode } from "@ff/three/CameraController";
 import { IKeyboardEvent, IPointerEvent, ITriggerEvent } from "@ff/scene/RenderView";
 import CScene, { IRenderContext } from "@ff/scene/components/CScene";
+import CRenderer from "@ff/scene/components/CRenderer";
 import CTransform, { ERotationOrder } from "@ff/scene/components/CTransform";
 import { EProjection } from "@ff/three/UniversalCamera";
 
@@ -120,7 +121,6 @@ export default class CVOrbitNavigation extends CObject3D
 
     private _controller = new CameraController();
     private _scene: CScene = null;
-    private _modelBoundingBox: Box3 = null;
     /** A box to fit the views to on the next update, in place of the scene's. */
     private _fitBox = new Box3();
     private _fitBoxRequested = false;
@@ -293,9 +293,9 @@ export default class CVOrbitNavigation extends CObject3D
             if(scene.models.some(model => model.outs.updated.changed)) {
                 scene.update(null);
             }
-            this._modelBoundingBox = this._fitBoxRequested ? this._fitBox : scene.outs.boundingBox.value;
+            const box = this._fitBoxRequested ? this._fitBox : scene.outs.boundingBox.value;
             this._fitBoxRequested = false;
-            if(this._isAutoZooming && (!this.ins.autoZoom.value || this._modelBoundingBox.isEmpty())) {
+            if(this._isAutoZooming && (!this.ins.autoZoom.value || box.isEmpty())) {
                 /*edge case when loaded event triggers before document parsing */
             }
             else {
@@ -308,7 +308,15 @@ export default class CVOrbitNavigation extends CObject3D
             
                 this._pivotAnimation = null;
                 controller.stop();
-                controller.zoomExtents(this._modelBoundingBox);
+                controller.zoomExtents(box);
+
+                // views with a camera of their own, such as the top, left and front views, fit now:
+                // rendering takes a camera's view before preRender, which would show the fit a frame late
+                const renderer = this.getMainComponent(CRenderer, true);
+                if (renderer) {
+                    renderer.views.forEach(view => view.viewports.forEach(viewport => viewport.zoomExtents(box)));
+                    renderer.forceRender();
+                }
                 //cameraComponent.ins.zoom.set();
                 this._hasZoomed = true;
             }
@@ -419,9 +427,6 @@ export default class CVOrbitNavigation extends CObject3D
 
     preRender(context: IRenderContext)
     {
-        if (this._modelBoundingBox) {
-            context.viewport.zoomExtents(this._modelBoundingBox);
-        }
         if (this._pivotMarker.active) {
             this._pivotMarker.update(context.camera, context.viewport.height);
         }
@@ -430,12 +435,6 @@ export default class CVOrbitNavigation extends CObject3D
     setChanged(changed: boolean)
     {
         this._hasChanged = changed;
-    }
-
-    tock()
-    {
-        this._modelBoundingBox = null;
-        return false;
     }
 
     fromData(data: INavigation)
