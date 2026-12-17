@@ -182,7 +182,7 @@ export default class CVImagePlane extends CVModel2
             this._boxFrame.updateMatrixWorld(true);
         
             const setup = this.getGraphComponent(CVSetup, true);
-            if(setup && setup.navigation.ins.autoZoom.value) {
+            if(setup && setup.navigation.autoZoom) {
                 setup.navigation.ins.zoomExtents.set();
             }
             outs.updated.set();

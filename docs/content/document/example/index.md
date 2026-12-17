@@ -380,7 +380,6 @@ parts of the file have been omitted.
             },
             "navigation": {
                 "enabled": true,
-                "autoZoom": true,
                 "autoRotation": false,
                 "lightsFollowCamera": true,
                 "type": "Orbit",

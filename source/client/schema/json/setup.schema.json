@@ -109,9 +109,6 @@
                 "enabled": {
                     "type": "boolean"
                 },
-                "autoZoom": {
-                    "type": "boolean"
-                },
                 "autoRotation": {
                     "type": "boolean"
                 },

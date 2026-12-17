@@ -91,7 +91,6 @@ export interface INavigation
     autoRotationSpeed: any;
     type: TNavigationType;
     enabled: boolean;
-    autoZoom: boolean;
     autoRotation: boolean;
     lightsFollowCamera: boolean;
     orbit?: IOrbitNavigation;
@@ -101,7 +100,8 @@ export interface INavigation
 export interface IOrbitNavigation
 {
     orbit: number[];
-    offset: number[];
+    /** The camera's offset from the pivot. Without it, the scene zooms to its extents. */
+    offset?: number[];
     pivot?: number[];
     minOrbit: number[];
     maxOrbit: number[];

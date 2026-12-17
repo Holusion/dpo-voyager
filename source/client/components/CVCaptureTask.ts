@@ -232,6 +232,8 @@ export default class CVCaptureTask extends CVTask
      */
     protected async saveSceneStateOperation(context: ISaveContext): Promise<string>
     {
+        // the scene is shown from this camera from now on, rather than zoomed to its extents
+        this.setup.navigation.autoZoom = false;
         this.setup.cacheSetupState();
         this.emitFeedback(() => ({ type: "scene-state-capture", ...this.takeSnapshot() }));
 

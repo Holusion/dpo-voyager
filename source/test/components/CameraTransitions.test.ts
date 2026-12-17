@@ -37,7 +37,7 @@ function fixture(orbit = [0, 350, 0])
     const navigation = new CVOrbitNavigation(node, "navigation");
     navigation.ins.orbit.setValue(orbit.slice());
     navigation.ins.offset.setValue([0, 0, 10]);
-    navigation.ins.autoZoom.setValue(false);
+    navigation.autoZoom = false;
     const viewerIns = new TestProperties(node, "viewer").ins;
     const setup = new CVSetup(node, "setup");
     setup.navigation = navigation;
