@@ -121,6 +121,9 @@ export default class CVOrbitNavigation extends CObject3D
     private _controller = new CameraController();
     private _scene: CScene = null;
     private _modelBoundingBox: Box3 = null;
+    /** A box to fit the views to on the next update, in place of the scene's. */
+    private _fitBox = new Box3();
+    private _fitBoxRequested = false;
     private _hasChanged = false;
     private _hasZoomed = false;
     private _isAutoZooming = false;
@@ -285,12 +288,13 @@ export default class CVOrbitNavigation extends CObject3D
         }
 
         // zoom extents
-        if (camera && ins.zoomExtents.changed) {
+        if (camera && (ins.zoomExtents.changed || this._fitBoxRequested)) {
             const scene = this.getGraphComponent(CVScene);
             if(scene.models.some(model => model.outs.updated.changed)) {
                 scene.update(null);
             }
-            this._modelBoundingBox = scene.outs.boundingBox.value;
+            this._modelBoundingBox = this._fitBoxRequested ? this._fitBox : scene.outs.boundingBox.value;
+            this._fitBoxRequested = false;
             if(this._isAutoZooming && (!this.ins.autoZoom.value || this._modelBoundingBox.isEmpty())) {
                 /*edge case when loaded event triggers before document parsing */
             }
@@ -400,6 +404,17 @@ export default class CVOrbitNavigation extends CObject3D
 
         // keep rendering until the pivot marker is gone
         return this._pivotMarker.active;
+    }
+
+    /** Fits all views to the given box, as Zoom Extents fits them to the scene's models. */
+    zoomToBox(box: Box3)
+    {
+        if (box.isEmpty()) {
+            return;
+        }
+        this._fitBox.copy(box);
+        this._fitBoxRequested = true;
+        this.changed = true;
     }
 
     preRender(context: IRenderContext)
