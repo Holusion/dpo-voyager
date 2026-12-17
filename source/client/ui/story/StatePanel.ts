@@ -22,6 +22,7 @@ import Table, { ITableColumn, ITableRowClickEvent } from "@ff/ui/Table";
 
 import CVDocument from "../../components/CVDocument";
 import CVTours from "../../components/CVTours";
+import CVTaskProvider from "../../components/CVTaskProvider";
 
 import DocumentView, { customElement, html, TemplateResult } from "../explorer/DocumentView";
 import { ILineEditChangeEvent } from "@ff/ui/LineEdit";
@@ -153,6 +154,7 @@ export default class StatePanel extends DocumentView
     protected onClickRecord()
     {
         this.isRecording = !this.isRecording;
+        this.system.getMainComponent(CVTaskProvider).ins.stateRecording.setValue(this.isRecording);
 
         const featureCache = { ...this.snapshots.targetFeatures };
         Object.keys(this.snapshots.targetFeatures).forEach(key => this.snapshots.targetFeatures[key] = true);

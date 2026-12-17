@@ -11,7 +11,7 @@ import * as constants from "three/src/constants.js";
 import Component, { Node, ITypedEvent, types } from "@ff/graph/Component";
 import CPulse, { IPulseEvent } from "@ff/graph/components/CPulse";
 
-import RenderView from "../RenderView";
+import RenderView, { IPointerOverlay } from "../RenderView";
 import CScene, { IActiveCameraEvent } from "./CScene";
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -74,6 +74,8 @@ export default class CRenderer extends Component
     outs = this.addOutputs(CRenderer.outs);
 
     readonly views: RenderView[] = [];
+    /** Components taking the pointer before the scene objects under it, see [[IPointerOverlay]]. */
+    readonly pointerOverlays = new Set<IPointerOverlay>();
 
     private _activeSceneComponent: CScene = null;
     private _forceRender = false;

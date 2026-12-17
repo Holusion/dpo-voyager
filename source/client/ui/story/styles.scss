@@ -932,6 +932,12 @@ $color-component-meta-light: #d9d998;
     margin: 4px 0;
   }
 
+  // in line with the fields above, which have no padding of their own
+  .sv-pose-commands {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
   .sv-image {
     margin: 4px 0;
 

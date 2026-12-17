@@ -19,7 +19,7 @@ import Component, { types } from "@ff/graph/Component";
 import CTransform from "@ff/scene/components/CTransform";
 
 import { IDocument } from "client/schema/document";
-import { ISetup } from "client/schema/setup";
+import { INavigation, ISetup } from "client/schema/setup";
 import { ELanguageType } from "client/schema/common";
 
 import CVInterface from "./CVInterface";
@@ -228,6 +228,11 @@ export default class CVSetup extends Component
         this.slicer.ins.color.set();  
         this.reader.ins.enabled.set();
         this.reader.ins.position.set();
+    }
+
+    /** The navigation as last loaded or saved: the camera visitors start with. */
+    get savedNavigation(): INavigation | undefined {
+        return this._savedSetupData?.navigation;
     }
 
     resetViewer() {    

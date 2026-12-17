@@ -23,6 +23,8 @@ import CComponentProvider, {
     IScopedComponentsEvent,
 } from "@ff/graph/components/CComponentProvider";
 
+import CPickSelection from "@ff/scene/components/CPickSelection";
+
 import CVTask from "./CVTask";
 import CVDerivativesTask from "./CVDerivativesTask";
 import taskSets, { ETaskMode } from "../applications/taskSets";
@@ -48,6 +50,8 @@ export default class CVTaskProvider extends CComponentProvider<CVTask>
 
     protected static readonly ins = {
         mode: types.Enum("Tasks.Mode", ETaskMode),
+        /** The State Editor is recording a change of state: the selected node gets a gizmo. */
+        stateRecording: types.Boolean("Tasks.StateRecording", false),
     };
 
     ins = this.addInputs(CVTaskProvider.ins);
@@ -117,6 +121,10 @@ export default class CVTaskProvider extends CComponentProvider<CVTask>
             taskSet.forEach(taskType => this.createComponent(taskType));
         }
 
+        if (ins.stateRecording.changed) {
+            this.updateGizmo();
+        }
+
         return true;
     }
 
@@ -183,5 +191,13 @@ export default class CVTaskProvider extends CComponentProvider<CVTask>
             throw error;
         }
         this._switching = false;
+        this.updateGizmo();
+    }
+
+    /** Selected nodes get a gizmo in tasks moving them, and while recording a change of state. */
+    private updateGizmo()
+    {
+        const selection = this.getMainComponent(CPickSelection, true);
+        selection?.ins.viewportGizmo.setValue(!!this._runningTask?.usesGizmo || this.ins.stateRecording.value);
     }
 }

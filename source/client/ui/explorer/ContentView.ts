@@ -153,8 +153,10 @@ export default class ContentView extends DocumentView
             const promptEnabled = navigation.ins.promptEnabled.value;
 
             if(controls && promptEnabled) {
+                // the prompt invites viewers to turn the view: in the editor, it would turn it while the author works
+                const isEditing = !!this.system.getComponent("CVStoryApplication", true);
                 const isInUse = navigation.ins.isInUse.value;
-                promptVisible = !isLoading && !isInUse && !readerVisible && sceneLoaded;
+                promptVisible = !isEditing && !isLoading && !isInUse && !readerVisible && sceneLoaded;
                 navigation.ins.promptActive.setValue(promptVisible);
             }
         }

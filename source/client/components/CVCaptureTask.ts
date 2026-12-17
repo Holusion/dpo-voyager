@@ -297,11 +297,14 @@ export default class CVCaptureTask extends CVTask
 
         const brackets = this.selection.ins.viewportBrackets;
         const bracketsVisible = brackets.value;
+        const gizmo = this.selection.ins.viewportGizmo;
+        const gizmoVisible = gizmo.value;
         const annotationVisibility = this.getSystemComponents(CVAnnotationView).map(annotations => ({
             object: annotations.object3D, visible: annotations.object3D.visible,
         }));
         try {
             brackets.setValue(false);
+            gizmo.setValue(false);
             this.selection.update();
             annotationVisibility.forEach(({ object }) => object.visible = false);
 
@@ -316,6 +319,7 @@ export default class CVCaptureTask extends CVTask
         }
         finally {
             brackets.setValue(bracketsVisible);
+            gizmo.setValue(gizmoVisible);
             this.selection.update();
             annotationVisibility.forEach(({ object, visible }) => object.visible = visible);
         }

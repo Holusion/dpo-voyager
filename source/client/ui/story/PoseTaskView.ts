@@ -19,12 +19,13 @@ import { customElement, html } from "@ff/ui/CustomElement";
 
 import "@ff/ui/Splitter";
 import "@ff/ui/Button";
-import { IButtonClickEvent } from "@ff/ui/Button";
+import Subscriber from "@ff/core/Subscriber";
 
 import "./PropertyView";
 
-import CVPoseTask, { EPoseManipMode } from "../../components/CVPoseTask";
+import CVPoseTask, { EPoseApply } from "../../components/CVPoseTask";
 import { TaskView } from "../../components/CVTask";
+import NVNode from "../../nodes/NVNode";
 import { EUnitType } from "client/schema/model";
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -32,17 +33,31 @@ import { EUnitType } from "client/schema/model";
 /**
  * View component for [[CVPoseTask]].
  *
- * Toggles the pose tools (rotate, move; neither means select) and provides commands for resetting and
- * centering the model and zoom/center the view to the extents of the scene.
+ * Shows the units and the scale of the model, and the transform of its node, which the gizmo
+ * on the node changes, with commands to apply the node's position and rotation to the model, reset them, and center
+ * the model on the scene's origin.
+ * Its toolbar resets, centers and fits the views.
  */
 @customElement("sv-pose-task-view")
 export default class PoseTaskView extends TaskView<CVPoseTask>
 {
+    /** The node's rotation and scale tell whether its transform can be applied. */
+    private transformSubscriber = new Subscriber("value", this.onUpdate, this);
+
     protected connected()
     {
         super.connected();
         this.task.on("update", this.onUpdate, this);
         this.task.outs.size.on("value", this.onUpdate, this);
+    }
+
+    protected onActiveNode(previous: NVNode, next: NVNode)
+    {
+        this.transformSubscriber.off();
+        if (next && next.transform) {
+            this.transformSubscriber.on(next.transform.ins.rotation, next.transform.ins.scale);
+        }
+        super.onActiveNode(previous, next);
     }
 
     protected disconnected()
@@ -68,49 +83,44 @@ export default class PoseTaskView extends TaskView<CVPoseTask>
         const size = this.task.outs.size.value;
         const dimensions = `${size[0].toFixed(2)} x ${size[1].toFixed(2)} x ${size[2].toFixed(2)} ${EUnitType[model.ins.globalUnits.value]}`;
 
-        const modeProp = this.task.ins.mode;
-
         const globalUnits = this.activeDocument.root.scene.ins.units;
         const itemUnits = model.ins.localUnits;
-        const position = model.ins.position;
-        const rotation = model.ins.rotation;
+        const { position, rotation } = node.transform.ins;
+        const text = (key: string) => languageManager.getUILocalizedString(key);
+
+        // a rotation can't be moved off a node scaled differently on each axis
+        const canApplyRotation = this.task.canApply(EPoseApply.Rotation);
 
         return html`
             <div class="sv-commands">
-                <ff-button icon="undo" text="${languageManager.getUILocalizedString("Reset")}" title="${languageManager.getUILocalizedString("Restore the pose the model had when the Pose task started")}" @click=${this.onClickReset}></ff-button>
-                <ff-button icon="rotate" text="${languageManager.getUILocalizedString("Rotate")}" index=${EPoseManipMode.Rotate} selectedIndex=${modeProp.value} @click=${this.onClickMode}></ff-button>
-                <ff-button icon="move" text="${languageManager.getUILocalizedString("Move")}" index=${EPoseManipMode.Translate} selectedIndex=${modeProp.value} @click=${this.onClickMode}></ff-button>
-                <ff-button icon="compress" text="${languageManager.getUILocalizedString("Center")}" @click=${this.onClickCenter}></ff-button>
-                <ff-button icon="expand" text="${languageManager.getUILocalizedString("Zoom Extents")}" @click=${this.onClickZoomExtents}></ff-button>
+                <ff-button icon="undo" text="${text("Reset View")}" title="${text("Turn the view back to the document's camera, and fit the content")}"
+                    @click=${() => this.task.ins.resetView.set()}></ff-button>
+                <ff-button icon="compress" text="${text("Fit Selection")}" title="${text("Zoom the views to fit the selected model")}"
+                    @click=${() => this.task.ins.fitSelection.set()}></ff-button>
+                <ff-button icon="expand" text="${text("Fit Content")}" title="${text("Zoom the views to fit the scene")}"
+                    @click=${() => this.activeDocument.setup.navigation.ins.zoomExtents.set()}></ff-button>
             </div>
             <div class="ff-flex-item-stretch"><div class="ff-scroll-y ff-flex-column sv-detail-view">
+                <sv-property-view .property=${globalUnits} label="${text("Global Units")}"></sv-property-view>
+                <sv-property-view .property=${itemUnits} label="${text("Item Units")}"></sv-property-view>
+                <sv-property-view .property=${this.task.ins.itemScale} label="${text("Item Scale")}"
+                    ?disabled=${!this.task.hasUniformScale()}
+                    title=${this.task.hasUniformScale() ? "" : text("The scale differs between axes: edit it in Settings")}></sv-property-view>
                 <div class="sv-label-right">${dimensions}</div>
-                <sv-property-view .property=${globalUnits} label="Global Units"></sv-property-view>    
-                <sv-property-view .property=${itemUnits} label="Item Units"></sv-property-view>
                 <sv-property-view .property=${position}></sv-property-view>
                 <sv-property-view .property=${rotation}></sv-property-view>
+                <div class="sv-commands sv-pose-commands">
+                    <ff-button icon="check" text="${text("Apply Translation")}" title="${text("Reset the position, keeping the model in place")}"
+                        @click=${() => this.task.ins.applyPosition.set()}></ff-button>
+                    <ff-button icon="check" text="${text("Apply Rotation")}" ?disabled=${!canApplyRotation} title="${canApplyRotation
+                        ? text("Reset the rotation, keeping the model in place")
+                        : text("A rotation can't be applied with a different scale on each axis")}"
+                        @click=${() => this.task.ins.applyRotation.set()}></ff-button>
+                    <ff-button icon="undo" text="${text("Reset Transform")}" title="${text("Set the position, rotation and scale back to their defaults, moving the model")}"
+                        @click=${() => this.task.ins.resetTransform.set()}></ff-button>
+                    <ff-button icon="cube" text="${text("Center Model")}" title="${text("Move the model so that its bounds are centered on the scene's origin")}"
+                        @click=${() => this.task.ins.centerModel.set()}></ff-button>
+                </div>
             </div></div>`;
-    }
-
-    // Tools toggle: with none active, clicks select as usual.
-    protected onClickMode(event: IButtonClickEvent)
-    {
-        const mode = this.task.ins.mode;
-        mode.setValue(mode.value === event.target.index ? EPoseManipMode.Off : event.target.index);
-    }
-
-    protected onClickReset()
-    {
-        this.task.ins.reset.set();
-    }
-
-    protected onClickCenter()
-    {
-        this.activeNode.model.ins.center.set();
-    }
-
-    protected onClickZoomExtents()
-    {
-        this.activeDocument.setup.navigation.ins.zoomExtents.set();
     }
 }
