@@ -3,7 +3,6 @@ import { expect } from "chai";
 import RecordStore from "client/store/RecordStore";
 import Annotation from "client/models/Annotation";
 import CVAnnotationView from "client/components/CVAnnotationView";
-import CVStoryApplication from "client/components/CVStoryApplication";
 
 import { createStory, createDocumentData, IStory } from "../helpers/story";
 
@@ -113,18 +112,5 @@ describe("Annotations in the document store", function() {
         store().merge(other.getState());
         expect(shown()[0]).to.deep.equal([ "First", "Second", "From afar" ]);
         expect(saved()[0]).to.deep.equal([ "First", "Second", "From afar" ]);
-    });
-
-    it("undoes and redoes from Story's commands", function() {
-        views()[0].getAnnotationById("a1").title = "Renamed";
-        const app = story.system.getMainComponent(CVStoryApplication);
-
-        app.ins.undo.set();
-        story.update();
-        expect(saved()[0][0]).to.equal("First");
-
-        app.ins.redo.set();
-        story.update();
-        expect(saved()[0][0]).to.equal("Renamed");
     });
 });

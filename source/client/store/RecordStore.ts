@@ -70,6 +70,7 @@ export default class RecordStore
     protected cells = new Map<string, Map<string, IWrite>>();
     protected clock = 0;
     protected listeners = new Set<ChangeListener>();
+    protected historyListeners = new Set<() => void>();
 
     protected undoStack: IUndoStep[][] = [];
     protected redoStack: IUndoStep[][] = [];
@@ -203,6 +204,15 @@ export default class RecordStore
         }
     }
 
+    /** Forgets every record and the undo history, as when another document opens. */
+    reset()
+    {
+        this.cells.clear();
+        this.undoStack.length = this.redoStack.length = 0;
+        this.lastStep = { time: 0, fields: "" };
+        this.historyChanged();
+    }
+
     /** Reverts this peer's last edit, except fields someone else has changed since. */
     undo() { this.revert(this.undoStack, this.redoStack); }
     redo() { this.revert(this.redoStack, this.undoStack); }
@@ -222,6 +232,7 @@ export default class RecordStore
         }
         this.redoStack.length = 0;
         this.lastStep = { time: now, fields };
+        this.historyChanged();
     }
 
     /** Every write, to save the state or to send it to a peer that has none. */
@@ -236,6 +247,18 @@ export default class RecordStore
     {
         this.listeners.add(listener);
         return () => this.listeners.delete(listener);
+    }
+
+    /** Calls the listener when what undo and redo would do changes: after an edit, an undo or a redo. */
+    subscribeHistory(listener: () => void): () => void
+    {
+        this.historyListeners.add(listener);
+        return () => this.historyListeners.delete(listener);
+    }
+
+    protected historyChanged()
+    {
+        this.historyListeners.forEach(listener => listener());
     }
 
     protected cell(id: string, field: string): IWrite | undefined
@@ -294,6 +317,7 @@ export default class RecordStore
         this.commit(reverted, "undo");
         to.push(reverted.map(write => ({ id: write.id, field: write.field, written: write,
             previous: committed.get(write.id + "/" + write.field) })));
+        this.historyChanged();
     }
 
     /** An order key placing a record under a parent, before a sibling or last. */

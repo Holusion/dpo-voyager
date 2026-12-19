@@ -56,8 +56,8 @@ export default class CVDocument extends CRenderGraph
     static readonly version = "1.0";
 
 
-    /** The document's persisted state, as far as it has moved there from component inputs. */
-    store = new RecordStore();
+    /** The document's persisted state, as far as it has moved there from component inputs: one store for the document's lifetime, reset when another opens. */
+    readonly store = new RecordStore();
 
     protected titles: Dictionary<string> = {};
     protected intros: Dictionary<string> = {};
@@ -250,7 +250,7 @@ export default class CVDocument extends CRenderGraph
         }
 
         if (!mergeParent) {
-            this.store = new RecordStore();
+            this.store.reset();
             this.clearNodeTree();
             this.ins.title.setValue(null);
         }

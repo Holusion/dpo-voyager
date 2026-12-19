@@ -27,6 +27,7 @@ import CVCaptureTask from "../../components/CVCaptureTask";
 import CVTask from "../../components/CVTask";
 import CVTaskProvider, { ETaskMode, IActiveTaskEvent, ITaskSetEvent } from "../../components/CVTaskProvider";
 import CVAssetReader from "../../components/CVAssetReader";
+import CVDocumentProvider, { IActiveDocumentEvent } from "../../components/CVDocumentProvider";
 import CVLanguageManager from "client/components/CVLanguageManager";
 import { getFocusableElements } from "client/utils/focusHelpers";
 
@@ -41,6 +42,8 @@ export default class TaskBar extends SystemView
 
     protected story: CVStoryApplication = null;
     protected taskProvider: CVTaskProvider = null;
+    protected documentProvider: CVDocumentProvider = null;
+    private unsubscribeHistory: () => void = null;
 
     /** The tasks, Download and Exit fold into a menu when the bar has no room for them. */
     @property({ type: Boolean })
@@ -61,6 +64,12 @@ export default class TaskBar extends SystemView
 
         this.story = system.getMainComponent(CVStoryApplication);
         this.taskProvider = system.getMainComponent(CVTaskProvider);
+        this.documentProvider = system.getMainComponent(CVDocumentProvider);
+    }
+
+    /** The active document's store, which undo and redo act on. */
+    protected get store() {
+        return this.documentProvider.activeComponent?.store;
     }
 
     protected get assetReader() {
@@ -86,6 +95,8 @@ export default class TaskBar extends SystemView
         this.taskProvider.on<IActiveTaskEvent>("active-component", this.onUpdate, this);
         this.language.outs.uiLanguage.on("value", this.onContentChange, this);
         this.story.outs.saveState.on("value", this.onUpdate, this);
+        this.documentProvider.on<IActiveDocumentEvent>("active-component", this.onActiveDocument, this);
+        this.onActiveDocument();
         this.resizeObserver.observe(this);
         window.addEventListener("keydown", this.onShortcut);
     }
@@ -93,6 +104,9 @@ export default class TaskBar extends SystemView
     protected disconnected()
     {
         this.story.outs.saveState.off("value", this.onUpdate, this);
+        this.documentProvider.off<IActiveDocumentEvent>("active-component", this.onActiveDocument, this);
+        this.unsubscribeHistory?.();
+        this.unsubscribeHistory = null;
         this.taskProvider.off<ITaskSetEvent>("scoped-components", this.onContentChange, this);
         this.taskProvider.off<IActiveTaskEvent>("active-component", this.onUpdate, this);
         this.language.outs.uiLanguage.off("value", this.onContentChange, this);
@@ -132,8 +146,9 @@ export default class TaskBar extends SystemView
             ?selected=${task === activeTask} @click=${() => this.toggleTask(task)}></ff-button>`;
         const saveButton = html`<ff-button class=${saveClasses} text=${saveName} icon=${saveIcon}
             title=${saveTitle ? languageManager.getUILocalizedString(saveTitle) : saveName} @click=${this.onClickSave}></ff-button>`;
-        const undoButtons = html`<ff-button icon="undo" title=${languageManager.getUILocalizedString("Undo")} @click=${this.onClickUndo}></ff-button>
-            <ff-button icon="redo" title=${languageManager.getUILocalizedString("Redo")} @click=${this.onClickRedo}></ff-button>`;
+        const store = this.store;
+        const undoButtons = html`<ff-button icon="undo" title=${languageManager.getUILocalizedString("Undo")} ?disabled=${!store?.canUndo} @click=${this.onClickUndo}></ff-button>
+            <ff-button icon="redo" title=${languageManager.getUILocalizedString("Redo")} ?disabled=${!store?.canRedo} @click=${this.onClickRedo}></ff-button>`;
         const downloadButton = downloadButtonVisible ? html`<ff-button text="${languageManager.getUILocalizedString("Download")}" icon="download" @click=${this.onClickDownload}></ff-button>` : null;
         const exitButton = exitButtonVisible ? html`<ff-button text="${languageManager.getUILocalizedString("Exit")}" icon="exit" @click=${this.onClickExit}></ff-button>` : null;
 
@@ -282,14 +297,22 @@ export default class TaskBar extends SystemView
         this.story.ins.exit.set();
     }
 
+    /** Follows the active document's undo history, to enable Undo and Redo. */
+    protected onActiveDocument()
+    {
+        this.unsubscribeHistory?.();
+        this.unsubscribeHistory = this.store?.subscribeHistory(() => this.requestUpdate()) ?? null;
+        this.requestUpdate();
+    }
+
     protected onClickUndo()
     {
-        this.story.ins.undo.set();
+        this.store?.undo();
     }
 
     protected onClickRedo()
     {
-        this.story.ins.redo.set();
+        this.store?.redo();
     }
 
     /** Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes (Cmd on a Mac), except in a text field, which undoes its own typing. */
@@ -302,7 +325,7 @@ export default class TaskBar extends SystemView
         const key = e.key.toLowerCase();
         if (key === "z" || key === "y") {
             e.preventDefault();
-            (key === "y" || e.shiftKey ? this.story.ins.redo : this.story.ins.undo).set();
+            key === "y" || e.shiftKey ? this.store?.redo() : this.store?.undo();
         }
     }
 

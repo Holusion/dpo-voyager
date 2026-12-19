@@ -210,4 +210,37 @@ describe("RecordStore", function() {
             expect(b.canUndo).to.equal(false);
         });
     });
+
+    describe("history", function() {
+
+        it("tells when undo and redo change, once a grouped edit ends", function() {
+            const store = new RecordStore("a");
+            const seen: boolean[][] = [];
+            store.subscribeHistory(() => seen.push([ store.canUndo, store.canRedo ]));
+
+            store.group(() => {
+                store.apply({ op: "create", id: "floor", type: "floor" });
+                store.apply({ op: "set", id: "floor", field: "size", value: 2 });
+                expect(seen).to.deep.equal([]);
+            });
+            store.undo();
+            store.redo();
+            store.apply({ op: "set", id: "floor", field: "size", value: 3 }, "remote");
+            expect(seen).to.deep.equal([ [ true, false ], [ false, true ], [ true, false ] ]);
+        });
+
+        it("forgets records and history on reset, keeping listeners", function() {
+            const store = new RecordStore("a");
+            let changes = 0, histories = 0;
+            store.subscribe(() => changes++);
+            store.subscribeHistory(() => histories++);
+            store.apply({ op: "create", id: "floor", type: "floor" });
+            store.reset();
+
+            expect(store.ids()).to.deep.equal([]);
+            expect(store.canUndo).to.equal(false);
+            store.apply({ op: "create", id: "grid", type: "grid" });
+            expect([ changes, histories ]).to.deep.equal([ 2, 3 ]);
+        });
+    });
 });
