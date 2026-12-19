@@ -64,6 +64,8 @@ interface IUndoStep { id: string, field: string, previous: IWrite | undefined, w
 export default class RecordStore
 {
     readonly peer: string;
+    /** Edits of the same fields within this many milliseconds undo as one step, as typing does. */
+    mergeInterval = 1000;
 
     protected cells = new Map<string, Map<string, IWrite>>();
     protected clock = 0;
@@ -72,6 +74,7 @@ export default class RecordStore
     protected undoStack: IUndoStep[][] = [];
     protected redoStack: IUndoStep[][] = [];
     protected openGroup: IUndoStep[] | null = null;
+    protected lastStep = { time: 0, fields: "" };
 
     constructor(peer?: string)
     {
@@ -195,8 +198,7 @@ export default class RecordStore
             const steps = this.openGroup;
             this.openGroup = null;
             if (steps.length) {
-                this.undoStack.push(steps);
-                this.redoStack.length = 0;
+                this.pushStep(steps);
             }
         }
     }
@@ -204,6 +206,23 @@ export default class RecordStore
     /** Reverts this peer's last edit, except fields someone else has changed since. */
     undo() { this.revert(this.undoStack, this.redoStack); }
     redo() { this.revert(this.redoStack, this.undoStack); }
+
+    protected pushStep(steps: IUndoStep[])
+    {
+        const now = Date.now();
+        const fields = Array.from(new Set(steps.map(step => step.id + "/" + step.field))).sort().join(" ");
+        const last = this.undoStack[this.undoStack.length - 1];
+
+        if (last && fields === this.lastStep.fields && now - this.lastStep.time < this.mergeInterval) {
+            // the same fields again: the last step now writes their newest values
+            steps.forEach(step => last.find(other => other.id === step.id && other.field === step.field).written = step.written);
+        }
+        else {
+            this.undoStack.push(steps);
+        }
+        this.redoStack.length = 0;
+        this.lastStep = { time: now, fields };
+    }
 
     /** Every write, to save the state or to send it to a peer that has none. */
     getState(): IWrite[]
@@ -247,7 +266,11 @@ export default class RecordStore
         });
 
         if (origin === trackedOrigin && steps.length) {
-            this.group(() => this.openGroup.push(...steps));
+            // a field written twice in one step reverts to its value before the step
+            this.group(() => steps.forEach(step => {
+                const same = this.openGroup.find(other => other.id === step.id && other.field === step.field);
+                same ? same.written = step.written : this.openGroup.push(step);
+            }));
         }
         if (changes.length) {
             this.listeners.forEach(listener => listener(changes, origin));
@@ -261,6 +284,7 @@ export default class RecordStore
         if (!steps) {
             return;
         }
+        this.lastStep = { time: 0, fields: "" };
         const reverted = steps.reverse()
             // a field someone changed since keeps their value
             .filter(step => this.cell(step.id, step.field) === step.written)

@@ -171,6 +171,37 @@ describe("RecordStore", function() {
             expect(b.record("floor")).to.deep.equal(a.record("floor"));
         });
 
+        it("reverts a field written twice in one step to its value before the step", function() {
+            const store = new RecordStore("a");
+            store.apply({ op: "create", id: "note", type: "annotation", parent: "one" }, "import");
+            store.group(() => {
+                store.apply({ op: "delete", id: "note" });
+                store.apply({ op: "create", id: "note", type: "annotation", parent: "two" });
+            });
+
+            store.undo();
+            expect(store.has("note")).to.equal(true);
+            expect(store.parent("note")).to.equal("one");
+        });
+
+        it("merges quick edits of the same fields into one step", function() {
+            const store = new RecordStore("a");
+            store.apply({ op: "create", id: "note", type: "annotation", fields: { title: "" } }, "import");
+            [ "T", "Ti", "Tit" ].forEach(value => store.apply({ op: "set", id: "note", field: "title", value }));
+            store.apply({ op: "set", id: "note", field: "lead", value: "L" });
+
+            store.undo();
+            expect(store.get("note", "title")).to.equal("Tit");
+            store.undo();
+            expect(store.get("note", "title")).to.equal("");
+            expect(store.canUndo).to.equal(false);
+
+            store.mergeInterval = 0;
+            [ "A", "B" ].forEach(value => store.apply({ op: "set", id: "note", field: "title", value }));
+            store.undo();
+            expect(store.get("note", "title")).to.equal("A");
+        });
+
         it("doesn't track imported or remote writes", function() {
             const a = new RecordStore("a"), b = new RecordStore("b");
             a.apply({ op: "create", id: "floor", type: "floor" }, "import");

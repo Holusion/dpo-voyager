@@ -48,6 +48,7 @@ import CVSnapshots from "./CVSnapshots";
 import CPulse from "client/../../libs/ff-graph/source/components/CPulse";
 import CVScene from "./CVScene";
 import CVSetup from "./CVSetup";
+import RecordStore, { IChange } from "../store/RecordStore";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -99,11 +100,18 @@ export default class CVAnnotationView extends CObject3D
     private _sprites: Dictionary<AnnotationSprite> = {};
 
     private _truncateLock = false;
+    /** Set while the store changes annotations: they need no writing back. */
+    private _fromStore = false;
+    private _unsubscribe: () => void = null;
     private _activeView = false;
     private _hasNewActiveTags = false;
 
     protected get model() {
         return this.getComponent(CVModel2);
+    }
+    /** The document store, for a model's annotations; none for others, such as the tape's label. */
+    protected get store(): RecordStore | null {
+        return this.model ? (this.graph.parent as any)?.store ?? null : null;
     }
     protected get meta() {
         return this.getComponent(CVMeta, true);
@@ -244,6 +252,8 @@ export default class CVAnnotationView extends CObject3D
 
         this.object3D = new HTMLSpriteGroup();
         this.object3D.name = "AnnotationView";
+
+        this._unsubscribe = (this.graph.parent as any)?.store?.subscribe(this.onStoreChange.bind(this)) ?? null;
     }
 
     setActiveAnnotationById(id: string)
@@ -393,6 +403,7 @@ export default class CVAnnotationView extends CObject3D
         this._viewports.forEach(viewport => viewport.off("dispose", this.onViewportDispose, this));
         this._viewports.clear();
 
+        this._unsubscribe?.();
         this._annotations = {};
         this._sprites = {};
 
@@ -409,10 +420,13 @@ export default class CVAnnotationView extends CObject3D
         return this._annotations[id];
     }
 
-    addAnnotation(annotation: Annotation)
+    addAnnotation(annotation: Annotation, origin = "local")
     {
         this._annotations[annotation.id] = annotation;
         this.createSprite(annotation);
+        annotation.on("update", this.onAnnotationUpdate, this);
+        normalizeLegacyFields(annotation);
+        this.writeToStore(annotation, origin);
 
         // update langauges used in annotations
         Object.keys(annotation.data.titles).forEach( key => {
@@ -430,6 +444,10 @@ export default class CVAnnotationView extends CObject3D
         const keys = Object.keys(this._annotations);
         delete this._annotations[annotation.id];
         this.removeSprite(annotation);
+        annotation.off("update", this.onAnnotationUpdate, this);
+        if (!this._fromStore) {
+            this.store?.apply({ op: "delete", id: annotation.id });
+        }
 
         if (annotation === this.activeAnnotation) {
             // select next annotation as active annotation
@@ -474,6 +492,11 @@ export default class CVAnnotationView extends CObject3D
 
     toData(): IAnnotation[]
     {
+        const store = this.store;
+        if (store) {
+            const ids = store.children(this.node.id).filter(id => store.get(id, "type") === "annotation");
+            return ids.length ? ids.map(id => this.readFromStore(id)) : null;
+        }
         const keys = Object.keys(this._annotations);
         if (keys.length === 0) {
             return null;
@@ -488,9 +511,87 @@ export default class CVAnnotationView extends CObject3D
         data.forEach(annotationJson => {
             let a = new Annotation(annotationJson);
             a.language = language;
-            this.addAnnotation(a);
+            this.addAnnotation(a, "import");
         });
         this.emit<ITagUpdateEvent>({ type: "tag-update" });
+    }
+
+    /** Writes an annotation's saved fields to the store: what changed, or all of them when it is new there. */
+    protected writeToStore(annotation: Annotation, origin = "local")
+    {
+        const store = this.store;
+        if (!store || this._fromStore) {
+            return;
+        }
+        const { id, ...fields } = annotation.toJSON();
+        if (!store.has(id) || store.parent(id) !== this.node.id) {
+            store.apply({ op: "create", id, type: "annotation", parent: this.node.id, fields }, origin);
+            return;
+        }
+        const saved = store.record(id);
+        const names = new Set([ ...Object.keys(fields), ...Object.keys(saved) ]);
+        store.apply(Array.from(names)
+            .filter(field => field !== "parent" && field !== "order" && JSON.stringify(fields[field] ?? null) !== JSON.stringify(saved[field] ?? null))
+            .map(field => ({ op: "set", id, field, value: fields[field] ?? null })), origin);
+    }
+
+    protected readFromStore(id: string): IAnnotation
+    {
+        const { parent, order, ...fields } = this.store.record(id);
+        return { id, ...fields } as any;
+    }
+
+    protected onAnnotationUpdate(event: { document: Annotation })
+    {
+        this.writeToStore(event.document);
+    }
+
+    /** Shows what undo and other peers change: annotations added, removed, moved or edited. */
+    protected onStoreChange(changes: IChange[], origin: string)
+    {
+        const store = this.store;
+        if (origin === "local" || origin === "import" || !store) {
+            return;
+        }
+        // an annotation whose creation is undone has no type any more, but this view may show it
+        const ids = new Set(changes.map(change => change.id)
+            .filter(id => store.get(id, "type") === "annotation" || this._annotations[id]));
+        if (!ids.size) {
+            return;
+        }
+
+        this._fromStore = true;
+        try {
+            ids.forEach(id => {
+                const annotation = this._annotations[id];
+                if (!store.has(id) || store.parent(id) !== this.node.id) {
+                    annotation && this.removeAnnotation(annotation);
+                }
+                else if (!annotation) {
+                    const added = new Annotation(this.readFromStore(id));
+                    added.language = this.language.outs.activeLanguage.value;
+                    this.addAnnotation(added);
+                }
+                else {
+                    // visible and expanded aren't saved: they stay as the viewer has them
+                    const { visible, expanded } = annotation.data;
+                    annotation.fromJSON(this.readFromStore(id));
+                    normalizeLegacyFields(annotation);
+                    Object.assign(annotation.data, { visible, expanded });
+                    this.createSprite(annotation);
+                    if (annotation === this._activeAnnotation) {
+                        // shows its fields again in the inputs
+                        this._activeAnnotation = null;
+                        this.setActiveAnnotation(annotation, false);
+                    }
+                }
+            });
+        }
+        finally {
+            this._fromStore = false;
+        }
+        this.changed = true;
+        this.emit<IAnnotationsUpdateEvent>({ type: "annotation-update", annotation: this._activeAnnotation });
     }
 
     protected handleARStateChange() {
@@ -641,3 +742,18 @@ export default class CVAnnotationView extends CObject3D
     }
 
 }
+
+/**
+ * Moves the single-language title, lead and tags into their per-language dictionaries now. Their
+ * getters do it on first read and say nothing, so an annotation read after it is saved would hold
+ * an edit the store doesn't know of, and write it as a new local step: one that clears redo.
+ */
+function normalizeLegacyFields(annotation: Annotation)
+{
+    annotation.title;
+    annotation.lead;
+    if (annotation.data.tags.length > 0) {
+        annotation.tags;
+    }
+}
+

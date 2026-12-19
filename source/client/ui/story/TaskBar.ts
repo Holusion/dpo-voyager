@@ -76,6 +76,7 @@ export default class TaskBar extends SystemView
         this.classList.add("sv-task-bar");
         this.setAttribute("role", "toolbar");
         this.onkeydown = this.onKeyDown.bind(this);
+        this.onShortcut = this.onShortcut.bind(this);
         this.onPointerOutside = this.onPointerOutside.bind(this);
     }
 
@@ -86,6 +87,7 @@ export default class TaskBar extends SystemView
         this.language.outs.uiLanguage.on("value", this.onContentChange, this);
         this.story.outs.saveState.on("value", this.onUpdate, this);
         this.resizeObserver.observe(this);
+        window.addEventListener("keydown", this.onShortcut);
     }
 
     protected disconnected()
@@ -95,6 +97,7 @@ export default class TaskBar extends SystemView
         this.taskProvider.off<IActiveTaskEvent>("active-component", this.onUpdate, this);
         this.language.outs.uiLanguage.off("value", this.onContentChange, this);
         this.resizeObserver.disconnect();
+        window.removeEventListener("keydown", this.onShortcut);
         this.closeMenu();
     }
 
@@ -129,6 +132,8 @@ export default class TaskBar extends SystemView
             ?selected=${task === activeTask} @click=${() => this.toggleTask(task)}></ff-button>`;
         const saveButton = html`<ff-button class=${saveClasses} text=${saveName} icon=${saveIcon}
             title=${saveTitle ? languageManager.getUILocalizedString(saveTitle) : saveName} @click=${this.onClickSave}></ff-button>`;
+        const undoButtons = html`<ff-button icon="undo" title=${languageManager.getUILocalizedString("Undo")} @click=${this.onClickUndo}></ff-button>
+            <ff-button icon="redo" title=${languageManager.getUILocalizedString("Redo")} @click=${this.onClickRedo}></ff-button>`;
         const downloadButton = downloadButtonVisible ? html`<ff-button text="${languageManager.getUILocalizedString("Download")}" icon="download" @click=${this.onClickDownload}></ff-button>` : null;
         const exitButton = exitButtonVisible ? html`<ff-button text="${languageManager.getUILocalizedString("Exit")}" icon="exit" @click=${this.onClickExit}></ff-button>` : null;
 
@@ -142,6 +147,7 @@ export default class TaskBar extends SystemView
                 <div class="sv-spacer"></div>
                 <div class="sv-divider"></div>
                 <div class="ff-flex-row ff-group">
+                    ${undoButtons}
                     ${capture ? renderTask(capture) : null}
                     ${saveButton}
                     <ff-button class="sv-menu-button" icon="bars" title=${menuText} aria-haspopup="menu" aria-expanded=${this.menuOpen ? "true" : "false"}
@@ -168,6 +174,7 @@ export default class TaskBar extends SystemView
             <div class="sv-spacer"></div>
             <div class="sv-divider"></div>
             <div class="ff-flex-row ff-group">
+                ${undoButtons}
                 ${capture ? renderTask(capture) : null}
                 ${saveButton}
                 ${downloadButton}
@@ -273,6 +280,30 @@ export default class TaskBar extends SystemView
     protected onClickExit()
     {
         this.story.ins.exit.set();
+    }
+
+    protected onClickUndo()
+    {
+        this.story.ins.undo.set();
+    }
+
+    protected onClickRedo()
+    {
+        this.story.ins.redo.set();
+    }
+
+    /** Ctrl+Z undoes, Ctrl+Shift+Z or Ctrl+Y redoes (Cmd on a Mac), except in a text field, which undoes its own typing. */
+    protected onShortcut(e: KeyboardEvent)
+    {
+        const target = e.composedPath()[0] as HTMLElement;
+        if (!(e.ctrlKey || e.metaKey) || e.altKey || target?.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target?.tagName)) {
+            return;
+        }
+        const key = e.key.toLowerCase();
+        if (key === "z" || key === "y") {
+            e.preventDefault();
+            (key === "y" || e.shiftKey ? this.story.ins.redo : this.story.ins.undo).set();
+        }
     }
 
     protected onKeyDown(e: KeyboardEvent, id: string)

@@ -338,17 +338,20 @@ export default class CVAnnotationsTask extends CVTask
             data.offset *= scale;
         }
 
-        data.position = position;
-        data.direction = direction;
-        annotation.update();
+        // moving to another model removes the annotation from one and adds it to the other: one undo step
+        this.activeDocument.store.group(() => {
+            data.position = position;
+            data.direction = direction;
+            annotation.update();
 
-        if (source !== annotations) {
-            this.transferAnnotation(annotation, source, annotations);
-        }
-        else {
-            annotations.updateAnnotation(annotation);
-            this.emitUpdateEvent();
-        }
+            if (source !== annotations) {
+                this.transferAnnotation(annotation, source, annotations);
+            }
+            else {
+                annotations.updateAnnotation(annotation);
+                this.emitUpdateEvent();
+            }
+        });
     }
 
     protected transferAnnotation(annotation: Annotation, source: CVAnnotationView, target: CVAnnotationView)

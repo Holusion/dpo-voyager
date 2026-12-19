@@ -90,6 +90,8 @@ export default class CVStoryApplication extends Component
         exit: types.Event("Application.Exit"),
         save: types.Event("Document.Save"),
         download: types.Event("Document.Download"),
+        undo: types.Event("Document.Undo"),
+        redo: types.Event("Document.Redo"),
     };
 
     protected static readonly outs = {
@@ -167,6 +169,12 @@ export default class CVStoryApplication extends Component
         if (cvDocument) {
             if (ins.save.changed) {
                 this.save();
+            }
+            if (ins.undo.changed) {
+                cvDocument.store.undo();
+            }
+            if (ins.redo.changed) {
+                cvDocument.store.redo();
             }
 
             if (ins.download.changed) {
