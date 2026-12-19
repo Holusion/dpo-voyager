@@ -166,11 +166,13 @@ export default class CVDocument extends CRenderGraph
         }
 
         if(ins.intro.changed && this.intros) {
-            const language = this.setup.language;
+            const key = ELanguageType[this.setup.language.outs.activeLanguage.value];
             outs.intro.setValue(ins.intro.value);
 
-            this.intros[ELanguageType[language.outs.activeLanguage.value]] = ins.intro.value;     
-            this.updateMeta();
+            if ((this.intros[key] || "") !== ins.intro.value) {
+                this.intros[key] = ins.intro.value;
+                this.updateMeta();
+            }
         }
 
         return true;
@@ -367,7 +369,8 @@ export default class CVDocument extends CRenderGraph
         if (event.add && !propTitle.value) {
             const language = this.setup.language;
 
-            meta.once("load", () => {
+            // at load, and when undo or another peer changes the collection
+            meta.on("load", () => {
                 this.titles = meta.collection.get("titles") || {};
                 this.intros = meta.collection.get("intros") || {};
 
@@ -375,6 +378,7 @@ export default class CVDocument extends CRenderGraph
                 if(Object.keys(this.titles).length === 0) {
                     this.titles[ELanguageType[language.outs.activeLanguage.value]] = meta.collection.get("title") || "";
                     meta.collection.dictionary["titles"] = this.titles;
+                    meta.commit("import");
                 }
 
                 const title = this.titles[ELanguageType[language.outs.activeLanguage.value]];
@@ -399,8 +403,10 @@ export default class CVDocument extends CRenderGraph
     protected updateMeta() {
         const meta = this.meta;
         if(meta) {
-            meta.collection.dictionary["titles"] = this.titles;
-            meta.collection.dictionary["intros"] = this.intros; 
+            const collection = meta.collection.dictionary;
+            Object.keys(this.titles).length && (collection["titles"] = this.titles);
+            Object.keys(this.intros).length && (collection["intros"] = this.intros);
+            meta.commit();
         }
     }
 }

@@ -48,7 +48,10 @@ export default class CVAudioManager extends Component
     private _activeId: string = null;
     private _audioMap: Dictionary<string> = {};
 
-    protected audioClips: Dictionary<IAudioClip> = {};
+    private _meta: CVMeta = null;
+    protected get audioClips(): Dictionary<IAudioClip> {
+        return this._meta?.audio.dictionary || {};
+    }
     protected audioPlayer: HTMLAudioElement = null;
     protected audioView: AudioView = null;
     protected audioViews: Dictionary<AudioView> = {};
@@ -244,7 +247,7 @@ export default class CVAudioManager extends Component
 
     addAudioClip(clip: IAudioClip)
     {
-        this.audioClips[clip.id] = clip;
+        this._meta?.audio.insert(clip);
         this.outs.updated.set();
     }
 
@@ -268,13 +271,14 @@ export default class CVAudioManager extends Component
         if(id == this._narrationId) {
             this.narrationId = "";
         }
-        delete this.audioClips[id];
+        this._meta?.audio.remove(id);
     }
 
     updateAudioClip(id: string)
     {
         this.audioClips[id].durations = {};
         this.getDuration(id);
+        this._meta?.commit();
         this.outs.updated.set();
     }
 
@@ -283,12 +287,13 @@ export default class CVAudioManager extends Component
         const meta = event.object;
 
         if (meta.node.typeName === "NVScene" && event.add) {
-            this.audioClips = meta.audio.dictionary;  // needed to support initially empty meta nodes
-            meta.once("load", () => {
-                this.audioClips = meta.audio.dictionary;
+            this._meta = meta;
+            // at load, and when undo or another peer changes the clips
+            meta.on("load", () => {
                 Object.keys(this.audioClips).forEach(key => {
                     this.updateAudioClip(this.audioClips[key].id);
                 });
+                this.outs.updated.set();
             });
         }
     }

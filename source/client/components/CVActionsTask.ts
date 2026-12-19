@@ -212,6 +212,7 @@ export default class CVActionsTask extends CVTask
             }
 
             if(action) {
+                meta.commit();
                 this.actionManager.stopAction(action);
             }
         }
