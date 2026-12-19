@@ -19,7 +19,7 @@ import { Dictionary } from "@ff/core/types";
 import Component, { IComponentEvent, types } from "@ff/graph/Component";
 import Notification from "@ff/ui/Notification";
 
-import { IReader, EReaderPosition } from "client/schema/setup";
+import { EReaderPosition } from "client/schema/setup";
 
 import Article from "../models/Article";
 
@@ -254,32 +254,5 @@ export default class CVReader extends Component
 
         // reader active article update
         this.ins.refresh.set();
-    }
-
-    fromData(data: IReader)
-    {
-        data = data || {} as IReader;
-
-        this.ins.setValues({
-            enabled: !!data.enabled,
-            position: EReaderPosition[data.position] || EReaderPosition.Overlay,
-            //articleId: data.articleId || "",
-        });
-    }
-
-    toData(): IReader
-    {
-        const ins = this.ins;
-
-        const data: Partial<IReader> = {
-            enabled: ins.enabled.value,
-            position: EReaderPosition[ins.position.value] || "Overlay",
-        };
-
-        /*if (ins.articleId.value) {
-            data.articleId = ins.articleId.value;
-        }*/
-
-        return data as IReader;
     }
 }

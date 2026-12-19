@@ -494,7 +494,7 @@ export default class CVAnnotationView extends CObject3D
     {
         const store = this.store;
         if (store) {
-            const ids = store.children(this.node.id).filter(id => store.get(id, "type") === "annotation");
+            const ids = store.children(this.node.id).filter(id => store.type(id) === "annotation");
             return ids.length ? ids.map(id => this.readFromStore(id)) : null;
         }
         const keys = Object.keys(this._annotations);
@@ -531,14 +531,13 @@ export default class CVAnnotationView extends CObject3D
         const saved = store.record(id);
         const names = new Set([ ...Object.keys(fields), ...Object.keys(saved) ]);
         store.apply(Array.from(names)
-            .filter(field => field !== "parent" && field !== "order" && JSON.stringify(fields[field] ?? null) !== JSON.stringify(saved[field] ?? null))
+            .filter(field => JSON.stringify(fields[field] ?? null) !== JSON.stringify(saved[field] ?? null))
             .map(field => ({ op: "set", id, field, value: fields[field] ?? null })), origin);
     }
 
     protected readFromStore(id: string): IAnnotation
     {
-        const { parent, order, ...fields } = this.store.record(id);
-        return { id, ...fields } as any;
+        return { id, ...this.store.record(id) } as any;
     }
 
     protected onAnnotationUpdate(event: { document: Annotation })
@@ -555,7 +554,7 @@ export default class CVAnnotationView extends CObject3D
         }
         // an annotation whose creation is undone has no type any more, but this view may show it
         const ids = new Set(changes.map(change => change.id)
-            .filter(id => store.get(id, "type") === "annotation" || this._annotations[id]));
+            .filter(id => store.type(id) === "annotation" || this._annotations[id]));
         if (!ids.size) {
             return;
         }

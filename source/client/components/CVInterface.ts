@@ -17,12 +17,10 @@
 
 import Component, { types } from "@ff/graph/Component";
 
-import { IInterface } from "client/schema/setup";
 
 ////////////////////////////////////////////////////////////////////////////////
 
 export enum EUIElements { none = 0, menu = 1, title = 2, logo = 4, language = 8, tour_exit = 16, help = 32, reset = 64}
-
 
 export default class CVInterface extends Component
 {
@@ -46,30 +44,6 @@ export default class CVInterface extends Component
     update(context)
     {
         return true;
-    }
-
-    fromData(data: IInterface)
-    {
-        data = data || {} as IInterface;
-
-        this.ins.setValues({
-            visible: data.visible !== undefined ? data.visible : true,
-            logo: data.logo !== undefined ? data.logo : true,
-            menu: data.menu !== undefined ? data.menu : true,
-            tools: data.tools !== undefined ? data.tools : true
-        });
-    }
-
-    toData(): IInterface
-    {
-        const ins = this.ins;
-
-        return {
-            visible: ins.visible.value,
-            logo: ins.logo.value,
-            menu: ins.menu.value,
-            tools: ins.tools.value
-        };
     }
 
     isShowing(element: EUIElements) : boolean

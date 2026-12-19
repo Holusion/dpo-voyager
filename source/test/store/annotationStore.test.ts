@@ -106,8 +106,7 @@ describe("Annotations in the document store", function() {
     it("shows an annotation another peer adds", function() {
         const other = new RecordStore("other");
         other.merge(store().getState());
-        const { parent } = other.record("a1");
-        other.apply({ op: "create", id: "b1", type: "annotation", parent: parent as string, fields: note("b1", "From afar") });
+        other.apply({ op: "create", id: "b1", type: "annotation", parent: other.parent("a1"), fields: note("b1", "From afar") });
 
         store().merge(other.getState());
         expect(shown()[0]).to.deep.equal([ "First", "Second", "From afar" ]);

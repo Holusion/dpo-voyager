@@ -20,7 +20,6 @@ import { PMREMGenerator, Texture, CompressedTexture, Euler, CubeUVReflectionMapp
 import Component, { IComponentEvent, types } from "@ff/graph/Component";
 import CVAssetManager from "./CVAssetManager";
 import CVAssetReader from "./CVAssetReader";
-import { IEnvironment } from "client/schema/setup";
 import CScene from "client/../../libs/ff-scene/source/components/CScene";
 import CRenderer from "@ff/scene/components/CRenderer";
 import { DEG2RAD } from "three/src/math/MathUtils";
@@ -30,7 +29,6 @@ import NVNode from "client/nodes/NVNode";
 import CVEnvironmentLight from "./lights/CVEnvironmentLight";
 import CVModel2, { IModelLoadEvent } from "./CVModel2";
 import { TImageQuality, TImageUsage } from "client/schema/meta";
-
 
 // Built-in maps are shipped pre-filtered: the PMREMGenerator's output (CubeUV atlas)
 // as RGB9E5 + zstd KTX2, so they skip the PMREM pass at load. The atlas layout is
@@ -195,28 +193,6 @@ export default class CVEnvironment extends Component
         }
 
         return true;
-    }
-
-    fromData(data: IEnvironment)
-    {
-        const ins = this.ins;
-
-        this.ins.copyValues({
-          rotation : data.rotation ?? ins.rotation.schema.preset ,
-          imageIndex : data.index ??  ins.imageIndex.schema.preset,
-          visible : data.visible ?? ins.visible.schema.preset,
-        })
-    }
-
-    toData(): IEnvironment
-    {
-        const ins = this.ins;
-
-        return {
-            index: ins.imageIndex.value,
-            visible: ins.visible.value,
-            rotation: ins.rotation.cloneValue()
-        };
     }
 
     protected loadEnvironmentMap() {

@@ -509,7 +509,7 @@ export default class CVTours extends Component
     {
         const store = this.store;
         const copy = (id: string) => JSON.parse(JSON.stringify(store.record(id)));
-        const ofType = (parent: string, type: string) => store.children(parent).filter(id => store.get(id, "type") === type);
+        const ofType = (parent: string, type: string) => store.children(parent).filter(id => store.type(id) === type);
 
         this._tours = ofType(CVTours.recordId, "tour").map(id => {
             const { titles, leads, taglist } = copy(id);
@@ -526,7 +526,7 @@ export default class CVTours extends Component
     {
         const store = this.store;
         const known = new Set(this._tours.flatMap(tour => [ tour.id, ...tour.steps.map(step => step.id) ]));
-        const type = (id: string) => store.get(id, "type");
+        const type = (id: string) => store.type(id);
         if (changes.some(change => known.has(change.id) || type(change.id) === "tour" || type(change.id) === "tourstep")) {
             this.refresh();
             this.ins.tourIndex.set(); // shows the tour's fields again

@@ -56,10 +56,12 @@ interface IUndoStep { id: string, field: string, previous: IWrite | undefined, w
 /**
  * The document as records of fields, each merged by last-writer-wins.
  *
- * Records are created with a `type`; `deleted` marks them deleted, keeping their fields so undoing a
- * delete clears the flag. Hierarchy and order are fields too: `parent` (a record id) and `order`
+ * Records are created with a type; deleting marks them deleted, keeping their fields so undoing a
+ * delete clears the flag. Hierarchy and order are fields too: a parent (a record id) and an order
  * (a key that sorts siblings). Every peer that has received the same writes, in any order, reads the
  * same records: that is the whole conflict model, and the reason no list, tree or text type is needed.
+ * The store's own fields are named "@type", "@deleted", "@parent" and "@order": a record's fields
+ * may have any other name, such as a light's "type".
  */
 export default class RecordStore
 {
@@ -93,10 +95,16 @@ export default class RecordStore
 
     has(id: string): boolean
     {
-        return this.get(id, "type") !== null && this.get(id, "deleted") !== true;
+        return this.type(id) !== null && this.get(id, "@deleted") !== true;
     }
 
-    /** A record's fields, without `type` and `deleted`; undefined if it doesn't exist. */
+    /** A record's type, or null. */
+    type(id: string): string | null
+    {
+        return this.get(id, "@type") as string;
+    }
+
+    /** A record's own fields, without the store's (named "@..."); undefined if it doesn't exist. */
     record(id: string): Fields | undefined
     {
         if (!this.has(id)) {
@@ -104,7 +112,7 @@ export default class RecordStore
         }
         const fields: Fields = {};
         this.cells.get(id).forEach((write, field) => {
-            if (write.value !== null && field !== "type" && field !== "deleted") {
+            if (write.value !== null && !field.startsWith("@")) {
                 fields[field] = write.value;
             }
         });
@@ -114,19 +122,19 @@ export default class RecordStore
     /** Ids of the existing records, of the given type if any. */
     ids(type?: string): string[]
     {
-        return Array.from(this.cells.keys()).filter(id => this.has(id) && (!type || this.get(id, "type") === type));
+        return Array.from(this.cells.keys()).filter(id => this.has(id) && (!type || this.type(id) === type));
     }
 
     /** A record's parent. A cycle made by concurrent moves is broken at its newest move, on every peer alike. */
     parent(id: string): string | null
     {
-        const parent = this.get(id, "parent") as string;
+        const parent = this.get(id, "@parent") as string;
         const chain: string[] = [];
-        for (let node = id; node !== null; node = this.get(node, "parent") as string) {
+        for (let node = id; node !== null; node = this.get(node, "@parent") as string) {
             const start = chain.indexOf(node);
             if (start >= 0) {
                 const newest = chain.slice(start).reduce((a, b) =>
-                    isNewer(this.cell(b, "parent"), this.cell(a, "parent")) ? b : a);
+                    isNewer(this.cell(b, "@parent"), this.cell(a, "@parent")) ? b : a);
                 return newest === id ? null : parent;
             }
             chain.push(node);
@@ -138,7 +146,7 @@ export default class RecordStore
     children(parent: string | null): string[]
     {
         return this.ids().filter(id => this.parent(id) === parent).sort((a, b) => {
-            const orderA = this.get(a, "order") as string || "", orderB = this.get(b, "order") as string || "";
+            const orderA = this.get(a, "@order") as string || "", orderB = this.get(b, "@order") as string || "";
             return orderA < orderB ? -1 : (orderA > orderB ? 1 : (a < b ? -1 : 1));
         });
     }
@@ -155,22 +163,22 @@ export default class RecordStore
                     set(op.id, op.field, op.value);
                     break;
                 case "create":
-                    set(op.id, "type", op.type);
-                    set(op.id, "deleted", false);
+                    set(op.id, "@type", op.type);
+                    set(op.id, "@deleted", false);
                     Object.keys(op.fields || {}).forEach(field => set(op.id, field, op.fields[field]));
                     if (op.parent !== undefined) {
-                        set(op.id, "parent", op.parent);
-                        set(op.id, "order", this.orderBefore(op.parent, undefined, op.id));
+                        set(op.id, "@parent", op.parent);
+                        set(op.id, "@order", this.orderBefore(op.parent, undefined, op.id));
                     }
                     break;
                 case "delete":
-                    set(op.id, "deleted", true);
+                    set(op.id, "@deleted", true);
                     break;
                 case "reparent":
                 case "reorder":
                     const parent = op.op === "reparent" ? op.parent : this.parent(op.id);
-                    set(op.id, "parent", parent);
-                    set(op.id, "order", this.orderBefore(parent, op.before, op.id));
+                    set(op.id, "@parent", parent);
+                    set(op.id, "@order", this.orderBefore(parent, op.before, op.id));
                     break;
             }
         }
@@ -325,7 +333,7 @@ export default class RecordStore
     {
         const siblings = this.children(parent).filter(id => id !== self);
         const index = before ? siblings.indexOf(before) : siblings.length;
-        const key = (i: number) => i >= 0 && i < siblings.length ? this.get(siblings[i], "order") as string : "";
+        const key = (i: number) => i >= 0 && i < siblings.length ? this.get(siblings[i], "@order") as string : "";
         return keyBetween(key(index - 1), index < 0 ? "" : key(index));
     }
 }

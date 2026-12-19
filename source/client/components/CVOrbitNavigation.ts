@@ -27,7 +27,7 @@ import CScene, { IRenderContext } from "@ff/scene/components/CScene";
 import CTransform, { ERotationOrder } from "@ff/scene/components/CTransform";
 import { EProjection } from "@ff/three/UniversalCamera";
 
-import { ENavigationType, TNavigationType, INavigation } from "client/schema/setup";
+import { ENavigationType } from "client/schema/setup";
 
 import CVScene from "./CVScene";
 import CVAssetManager from "./CVAssetManager";
@@ -50,7 +50,6 @@ _orientationPresets[EViewPreset.Back] = [ 0, 180, 0 ];
 _orientationPresets[EViewPreset.Top] = [ -90, 0, 0 ];
 _orientationPresets[EViewPreset.Bottom] = [ 90, 0, 0 ];
 
-
 const _vec3 = new Vector3();
 const _quatIdentity = new Quaternion();
 const _quat = new Quaternion();
@@ -72,14 +71,6 @@ interface IPivotAnimation
 }
 
 let _reducedMotion: MediaQueryList = null;
-
-const _replaceNull = function(vector: number[], replacement: number)
-{
-    for (let i = 0, n = vector.length; i < n; ++i) {
-        vector[i] = vector[i] === null ? replacement : vector[i];
-    }
-    return vector;
-};
 
 /**
  * Voyager explorer orbit navigation.
@@ -194,6 +185,15 @@ export default class CVOrbitNavigation extends CObject3D
 
         this._pivotMarker.dispose();
         super.dispose();
+    }
+
+    /** Zooms to the models once loaded, when the document asks for it. */
+    onFieldsRead()
+    {
+        if (this.ins.autoZoom.value) {
+            this.ins.zoomExtents.set();
+            this._isAutoZooming = true;
+        }
     }
 
     update()
@@ -421,61 +421,6 @@ export default class CVOrbitNavigation extends CObject3D
     {
         this._modelBoundingBox = null;
         return false;
-    }
-
-    fromData(data: INavigation)
-    {
-        data = data || {} as INavigation;
-
-        const ins = this.ins;
-        const orbit = data.orbit ?? {} as INavigation["orbit"];
-
-        ins.copyValues({
-            enabled: data.enabled ?? ins.enabled.schema.preset,
-            autoZoom: data.autoZoom ?? ins.autoZoom.schema.preset,
-            autoRotation: !!data.autoRotation,
-            autoRotationSpeed: data.autoRotationSpeed !== undefined ? data.autoRotationSpeed : ins.autoRotationSpeed.schema.preset,
-            lightsFollowCamera: data.lightsFollowCamera ?? ins.lightsFollowCamera.schema.preset,
-            mode: ENavigationType[data.type] ?? ins.mode.schema.preset,
-            orbit: orbit.orbit ?? ins.orbit.schema.preset,
-            offset: orbit.offset ?? ins.offset.schema.preset,
-            pivot: orbit.pivot ?? ins.pivot.schema.preset,
-            minOrbit: orbit.minOrbit ? _replaceNull(orbit.minOrbit, -Infinity) : ins.minOrbit.schema.preset,
-            maxOrbit: orbit.maxOrbit ? _replaceNull(orbit.maxOrbit, Infinity) : ins.maxOrbit.schema.preset,
-            minOffset: orbit.minOffset ? _replaceNull(orbit.minOffset, -Infinity) : ins.minOffset.schema.preset,
-            maxOffset: orbit.maxOffset ? _replaceNull(orbit.maxOffset, Infinity) : ins.maxOffset.schema.preset,
-        });
-
-        if (this.ins.autoZoom.value) {
-            this.ins.zoomExtents.set();
-            this._isAutoZooming = true;
-        }
-    }
-
-    toData(): INavigation
-    {
-        const ins = this.ins;
-        const data: Partial<INavigation> = {};
-
-        data.enabled = ins.enabled.value;
-        data.autoZoom = ins.autoZoom.value;
-        data.autoRotation = ins.autoRotation.value;
-        data.autoRotationSpeed = ins.autoRotationSpeed.value;
-        data.lightsFollowCamera = ins.lightsFollowCamera.value;
-
-        data.type = ENavigationType[ins.mode.value] as TNavigationType;
-
-        data.orbit = {
-            orbit: ins.orbit.cloneValue(),
-            offset: ins.offset.cloneValue(),
-            pivot: ins.pivot.cloneValue(),
-            minOrbit: ins.minOrbit.cloneValue(),
-            maxOrbit: ins.maxOrbit.cloneValue(),
-            minOffset: ins.minOffset.cloneValue(),
-            maxOffset: ins.maxOffset.cloneValue(),
-        };
-
-        return data as INavigation;
     }
 
     protected getLightTransform()

@@ -22,14 +22,66 @@ import { Fields, Value } from "./RecordStore";
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/** A document field: the input it sets, and its value when the document has none (default: the input's preset). */
-type FieldMap = { [field: string]: [ string, Value? ] };
+/**
+ * A document field, by its path in the feature's data: the input it sets, its value when the
+ * document has none (default: the input's preset), and what a null in a saved vector stands for
+ * (JSON writes infinities as null). An input name ending in "?" leaves the field out while it has that value.
+ */
+export type FieldMap = { [path: string]: [ string, Value?, number? ] };
 
 /**
  * The setup features kept in the document store, with their fields.
- * These declarations replace the features' own fromData() and toData().
+ * These declarations replace the features' own fromData() and toData(); a feature that
+ * needs to react once its fields are read implements onFieldsRead().
  */
 export const setupFields: { [feature: string]: FieldMap } = {
+    interface: {
+        visible: [ "visible" ],
+        logo: [ "logo" ],
+        menu: [ "menu" ],
+        tools: [ "tools" ],
+    },
+    reader: {
+        enabled: [ "enabled" ],
+        position: [ "position" ],
+    },
+    viewer: {
+        shader: [ "shader" ],
+        exposure: [ "exposure" ],
+        toneMapping: [ "toneMapping" ],
+        gamma: [ "gamma" ],
+        isWallMountAR: [ "isWallMountAR" ],
+        arScale: [ "arScale" ],
+        annotationsVisible: [ "annotationsVisible?" ],
+        introEnabled: [ "introEnabled?" ],
+        activeTags: [ "activeTags?" ],
+        sortedTags: [ "sortedTags?" ],
+        radioTags: [ "radioTags?" ],
+    },
+    navigation: {
+        enabled: [ "enabled" ],
+        autoZoom: [ "autoZoom" ],
+        autoRotation: [ "autoRotation" ],
+        autoRotationSpeed: [ "autoRotationSpeed" ],
+        lightsFollowCamera: [ "lightsFollowCamera" ],
+        type: [ "mode" ],
+        "orbit.orbit": [ "orbit" ],
+        "orbit.offset": [ "offset" ],
+        "orbit.pivot": [ "pivot" ],
+        "orbit.minOrbit": [ "minOrbit", undefined, -Infinity ],
+        "orbit.maxOrbit": [ "maxOrbit", undefined, Infinity ],
+        "orbit.minOffset": [ "minOffset", undefined, -Infinity ],
+        "orbit.maxOffset": [ "maxOffset", undefined, Infinity ],
+    },
+    derivatives: {
+        enabled: [ "enabled" ],
+    },
+    actions: {},
+    environment: {
+        index: [ "imageIndex" ],
+        visible: [ "visible" ],
+        rotation: [ "rotation" ],
+    },
     floor: {
         visible: [ "visible", false ],
         position: [ "position", [ 0, -25, 0 ] ],
@@ -69,27 +121,36 @@ export const setupFields: { [feature: string]: FieldMap } = {
 /** The id of a feature's record. */
 export const setupRecordId = (feature: string) => "setup/" + feature;
 
-/** Sets a feature's inputs from its document fields. */
-export function readFields(component: Component, feature: string, data: Fields)
+/** Sets a component's inputs from its document fields. */
+export function readFields(component: Component, fields: FieldMap, data: Fields)
 {
-    const fields = setupFields[feature];
-    for (const field in fields) {
-        const [ key, preset ] = fields[field];
-        const property = input(component, key);
-        const value = data[field] ?? preset ?? property.schema.preset;
+    for (const path in fields) {
+        const [ key, preset, nullAs ] = fields[path];
+        const property = input(component, key.replace("?", ""));
+        let value = path.split(".").reduce((object, name) => object?.[name], data as any) ?? preset ?? property.schema.preset;
+        if (nullAs !== undefined && Array.isArray(value)) {
+            value = value.map(element => element ?? nullAs);
+        }
         // enums are stored by name
         property.setValue(property.schema.enum && typeof value === "string" ? property.schema.enum[value] ?? 0 : value);
     }
+    (component as any).onFieldsRead?.();
 }
 
-/** A feature's document fields, from its inputs. */
-export function writeFields(component: Component, feature: string): Fields
+/** A component's document fields, from its inputs. */
+export function writeFields(component: Component, fields: FieldMap): Fields
 {
-    const fields = setupFields[feature];
     const data: Fields = {};
-    for (const field in fields) {
-        const property = input(component, fields[field][0]);
-        data[field] = property.schema.enum ? property.schema.enum[property.value] : property.cloneValue();
+    for (const path in fields) {
+        const [ key, preset ] = fields[path];
+        const property = input(component, key.replace("?", ""));
+        if (key.endsWith("?") && JSON.stringify(property.value) === JSON.stringify(preset ?? property.schema.preset)) {
+            continue;
+        }
+        const names = path.split(".");
+        const last = names.pop();
+        const object = names.reduce((parent, name) => (parent[name] ||= {}) as Fields, data);
+        object[last] = property.schema.enum ? property.schema.enum[property.value] : property.cloneValue();
     }
     return data;
 }

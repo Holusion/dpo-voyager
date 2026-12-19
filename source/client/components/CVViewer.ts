@@ -20,7 +20,7 @@ import { NeutralToneMapping, NoToneMapping, Mesh } from "three";
 import Component, { IComponentEvent, ITypedEvent, types } from "@ff/graph/Component";
 import CRenderer from "@ff/scene/components/CRenderer";
 
-import { EShaderMode, IViewer, TShaderMode } from "client/schema/setup";
+import { EShaderMode } from "client/schema/setup";
 import { EDerivativeQuality, EDerivativeUsage, TDerivativeQuality } from "client/schema/model";
 
 import CVModel2, { IModelErrorEvent, IModelLoadEvent } from "./CVModel2";
@@ -47,7 +47,6 @@ export interface IViewerEventDetail
     "scene-content-load": void;
     "scene-load": void;
 }
-
 
 // Internal typed event to indicate a user interactively changed the active annotation
 export interface IViewerUpdateEvent extends ITypedEvent<"annotation-activate">
@@ -233,7 +232,6 @@ export default class CVViewer extends Component
         if (ins.activeAnnotation.changed) {
             const id = ins.activeAnnotation.value;
             this.getGraphComponents(CVAnnotationView).forEach(view => view.setActiveAnnotationById(id));
-
         }
         if(ins.annotationExit.changed) {
             ins.annotationsVisible.setValue(false);
@@ -292,61 +290,6 @@ export default class CVViewer extends Component
             this._needsAnnoFocus = false;
         }
         return false;
-    }
-
-    fromData(data: IViewer)
-    {
-        const ins = this.ins;
-
-        ins.copyValues({
-            shader: EShaderMode[data.shader] || EShaderMode.Default,
-            exposure: data.exposure !== undefined ? data.exposure : ins.exposure.schema.preset,
-            toneMapping: data.toneMapping || false,
-            gamma: data.gamma !== undefined ? data.gamma : ins.gamma.schema.preset,
-            isWallMountAR: data.isWallMountAR || false,
-            arScale: data.arScale || 1.0,
-            annotationsVisible: !!data.annotationsVisible,
-            introEnabled: data.introEnabled !== false,
-            activeTags: data.activeTags || "",
-            sortedTags: data.sortedTags || "",
-            radioTags: data.radioTags !== undefined ? !!data.radioTags : ins.radioTags.schema.preset,
-        });
-
-        if (data.shader && EShaderMode[data.shader]){
-            ins.shader.setValue(EShaderMode[data.shader] || EShaderMode.Default);
-        }
-    }
-
-    toData(): IViewer
-    {
-        const ins = this.ins;
-
-        const data: Partial<IViewer> = {
-            shader: EShaderMode[ins.shader.value] as TShaderMode,
-            exposure: ins.exposure.value,
-            toneMapping: ins.toneMapping.value,
-            gamma: ins.gamma.value,
-            isWallMountAR: ins.isWallMountAR.value,
-            arScale: ins.arScale.value
-        };
-
-        if (ins.annotationsVisible.value) {
-            data.annotationsVisible = true;
-        }
-        if (!ins.introEnabled.value) {
-            data.introEnabled = false;
-        }
-        if (ins.activeTags.value) {
-            data.activeTags = ins.activeTags.value;
-        }
-        if (ins.sortedTags.value) {
-            data.sortedTags = ins.sortedTags.value;
-        }
-        if (ins.radioTags.value) {
-            data.radioTags = ins.radioTags.value;
-        }
-
-        return data as IViewer;
     }
 
     protected refreshTagCloud()

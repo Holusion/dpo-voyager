@@ -19,7 +19,6 @@ import Component, { types } from "@ff/graph/Component";
 import CTransform from "@ff/scene/components/CTransform";
 
 import { IDocument } from "client/schema/document";
-import { ISetup } from "client/schema/setup";
 import { ELanguageType } from "client/schema/common";
 
 import CVInterface from "./CVInterface";
@@ -51,8 +50,8 @@ export default class CVSetup extends Component
 {
     static readonly typeName: string = "CVSetup";
 
-    /** The setup as saved, for features the document store doesn't hold yet. */
-    private _savedSetupData: ISetup = {};
+    /** Setup data no feature reads, kept as loaded. */
+    private _otherSetupData = {};
     private _unsubscribe: () => void = null;
     private _store: RecordStore = null;
 
@@ -126,7 +125,6 @@ export default class CVSetup extends Component
     dispose()
     {
         this._unsubscribe?.();
-        this._savedSetupData = null;
 
         const features = CVSetup.featureMap;
         for (const name in features) {
@@ -152,19 +150,24 @@ export default class CVSetup extends Component
         return true;
     }
 
+    /**
+     * Loads each feature into its store record: tours into their own records, the others as their
+     * document data, read through their field map or, for the few that have side effects, their fromData().
+     */
     fromDocument(document: IDocument, sceneIndex: number, pathMap: Map<string, Component>)
     {
         const scene = document.scenes[sceneIndex];
-
         const setupData = document.setups?.[scene.setup] ?? {};
-        this._savedSetupData = JSON.parse(JSON.stringify(setupData));
         const features = CVSetup.featureMap;
+        const store = this.store;
 
         this._unsubscribe?.();
-        this._unsubscribe = this.store.subscribe(this.onStoreChange.bind(this));
+        this._unsubscribe = store.subscribe(this.onStoreChange.bind(this));
+        this._otherSetupData = { ...setupData };
 
         for (const name in features) {
             pathMap.set(`scenes/${sceneIndex}/setup/${name}`, this[name]);
+            delete this._otherSetupData[name];
 
             const featureData = setupData[name];
             if (name === "tours") {
@@ -172,111 +175,80 @@ export default class CVSetup extends Component
                 this.tours.fromData(featureData || []);
                 continue;
             }
-            if (setupFields[name]) {
-                this.store.apply({ op: "create", id: setupRecordId(name), type: name, fields: featureData || {} }, "import");
-                delete this._savedSetupData[name];
-            }
-            if (featureData && setupFields[name]) {
-                readFields(this[name], name, featureData);
-            }
-            else if (featureData) {
-                this[name].fromData(featureData);
+            store.apply({ op: "create", id: setupRecordId(name), type: name, fields: featureData || {} }, "import");
+            if (featureData) {
+                this.readFeature(name, featureData);
             }
             else {
                 this[name].ins.properties.forEach((prop) => prop.changed = !prop.schema.event);
             }
         }
+        delete this._otherSetupData["snapshots"];
     }
 
     toDocument(document: IDocument, sceneIndex: number, pathMap: Map<Component, string>)
     {
-        const setupData: ISetup = this._savedSetupData;
         const features = CVSetup.featureMap;
+        const data = { ...this._otherSetupData };
 
         for (const name in features) {
             pathMap.set(this[name], `scenes/${sceneIndex}/setup/${name}`);
+            const fields = name === "tours" ? this.tours.toData() : this.store.record(setupRecordId(name));
+            if (fields && Object.keys(fields).length) {
+                data[name] = fields;
+            }
         }
-
-        // save current tours state (or remove cached if current is empty)
-        const tourData = this["tours"].toData();
-        if (tourData) {
-            setupData["tours"] = tourData;
-        }
-        else if (setupData["tours"]) {
-            delete setupData["tours"];
-        }
-
-        // save current snapshots (or remove cached if current is empty)
         const snapshotData = this.snapshots.toData(pathMap);
         if (snapshotData) {
-            setupData.snapshots = snapshotData;
-        }
-        else if (setupData.snapshots) {
-            delete setupData.snapshots;
+            data["snapshots"] = snapshotData;
         }
 
-        if (setupData) {
-            const data = { ...setupData };
-            for (const name in setupFields) {
-                const fields = this.store.record(setupRecordId(name));
-                if (fields && Object.keys(fields).length) {
-                    data[name] = fields;
-                }
-            }
-            document.setups = document.setups || [];
-            const index = document.setups.length;
-            document.setups.push(data);
-            document.scenes[sceneIndex].setup = index;
-        }
+        document.setups = document.setups || [];
+        document.scenes[sceneIndex].setup = document.setups.length;
+        document.setups.push(data);
     }
 
-    // Caches current setup state for future saving.
+    /** Saves the features as they are now: one undo step. */
     cacheSetupState(origin = "local")
     {
-        const features = CVSetup.featureMap;
         const store = this.store;
 
         store.group(() => {
-            for (const name in features) {
-                if (setupFields[name]) {
-                    const id = setupRecordId(name);
-                    const data = writeFields(this[name], name);
-                    store.apply(Object.keys(data)
-                        .filter(field => JSON.stringify(data[field]) !== JSON.stringify(store.get(id, field)))
-                        .map(field => ({ op: "set", id, field, value: data[field] })), origin);
+            for (const name in CVSetup.featureMap) {
+                if (name === "tours") {
                     continue;
                 }
-                const featureData = this[name].toData();
-                if (featureData) {
-                    this._savedSetupData[name] = featureData;
-                }
+                const id = setupRecordId(name);
+                const data = (setupFields[name] ? writeFields(this[name], setupFields[name]) : this[name].toData()) || {};
+                const names = new Set([ ...Object.keys(data), ...Object.keys(store.record(id) || {}) ]);
+                store.apply(Array.from(names)
+                    .filter(field => JSON.stringify(data[field] ?? null) !== JSON.stringify(store.get(id, field)))
+                    .map(field => ({ op: "set", id, field, value: data[field] ?? null })), origin);
             }
         });
-        this.language.ins.primarySceneLanguage.setValue(ELanguageType[this._savedSetupData.language.language]);
+        this.language.ins.primarySceneLanguage.setValue(ELanguageType[store.get(setupRecordId("language"), "language") as string]);
     }
 
-    // Restores cached setup state for future saving.
+    /** Shows the features as saved. */
     protected restoreSetupState()
     {
         this.snapshots.cancelTween();
-        const cachedData = this._savedSetupData;
-        const features = CVSetup.featureMap;
 
-        for (const name in features) {
-            const fields = setupFields[name] && this.store.record(setupRecordId(name));
+        for (const name in CVSetup.featureMap) {
+            const fields = name !== "tours" && this.store.record(setupRecordId(name));
             if (fields && Object.keys(fields).length) {
-                readFields(this[name], name, fields);
-                continue;
-            }
-            const featureData = cachedData[name];
-            if (featureData && name !== "tours") {
-                this[name].fromData(featureData);
+                this.readFeature(name, fields);
             }
         }
 
         this.slicer.ins.color.set();  
         this.reader.ins.enabled.set();
         this.reader.ins.position.set();
+    }
+
+    protected readFeature(name: string, data: any)
+    {
+        setupFields[name] ? readFields(this[name], setupFields[name], data) : this[name].fromData(data);
     }
 
     /** Shows what undo and other peers change in the saved setup. */
@@ -286,7 +258,8 @@ export default class CVSetup extends Component
             return;
         }
         const names = new Set(changes.map(change => change.id.replace(/^setup\//, "")));
-        names.forEach(name => setupFields[name] && readFields(this[name], name, this.store.record(setupRecordId(name)) || {}));
+        names.forEach(name => name in CVSetup.featureMap && name !== "tours" && this.store.has(setupRecordId(name))
+            && this.readFeature(name, this.store.record(setupRecordId(name))));
     }
 
     resetViewer() {    

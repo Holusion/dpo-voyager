@@ -11,6 +11,7 @@ import threeMath from "@ff/three/math";
 
 import CVSnapshots from "client/components/CVSnapshots";
 import CVOrbitNavigation, { EViewPreset } from "client/components/CVOrbitNavigation";
+import { setupFields, writeFields } from "client/store/setupFields";
 import CVSetup from "client/components/CVSetup";
 import CVScene from "client/components/CVScene";
 import CVTours from "client/components/CVTours";
@@ -298,7 +299,8 @@ describe("Camera transitions", function() {
 
     it("viewer reset holds its cached pose after interrupting a transition", function() {
         const { machine, navigation, setup, state } = fixture();
-        (setup as any)._savedSetupData = { navigation: navigation.toData() };
+        setup.store.apply({ op: "create", id: "setup/navigation", type: "navigation",
+            fields: writeFields(navigation, setupFields.navigation) }, "import");
         state("moving");
         machine.tweenTo("moving", 0);
         machine.tick(context(0.5));
@@ -312,7 +314,8 @@ describe("Camera transitions", function() {
 
     it("reset also cancels a transition that was queued but has not started yet", function() {
         const { machine, navigation, setup, state } = fixture();
-        (setup as any)._savedSetupData = { navigation: navigation.toData() };
+        setup.store.apply({ op: "create", id: "setup/navigation", type: "navigation",
+            fields: writeFields(navigation, setupFields.navigation) }, "import");
         state("queued");
         machine.ins.id.setValue("queued");
         machine.ins.tween.set();

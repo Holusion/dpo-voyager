@@ -481,7 +481,6 @@ export default class CVActionManager extends Component
         onBeginTriggers.forEach(trigger => this.playAction(trigger.model, trigger.action));
     }
 
-
     protected playAnimation(component: CVModel2, action: IAction) 
     {
         const mesh = this._animMap[component.node.id + action.animation];
@@ -622,8 +621,4 @@ export default class CVActionManager extends Component
             }
         })
     }
-
-    // To save/load future configuration options
-    fromData() {}
-    toData() { return null; }
 }

@@ -56,7 +56,6 @@ export function maxCenterWeight(b :Box3){
     return 1 / (Math.pow(1+dxy,4));
 }
 
-
 const hyst = 0.02; //In absolute % of screen area unit
 const steps = [
     [0.04, EDerivativeQuality.Thumb],
@@ -158,9 +157,7 @@ export default class CVDerivativesController extends Component{
     enabled: types.Boolean("LOD.Enabled", false),
   }
 
-
   ins = this.addInputs<CObject3D, typeof CVDerivativesController.ins>(CVDerivativesController.ins);
-
 
   get settingProperties() {
     return [
@@ -189,7 +186,6 @@ export default class CVDerivativesController extends Component{
 
     super.dispose()
   }
-
 
   setTextureBudget = ()=> {
     // We expect scene performance to always be texture-limited.
@@ -391,8 +387,6 @@ export default class CVDerivativesController extends Component{
     })
     .sort((a, b)=> a.weight - b.weight) //Sort low weights first
 
-
-
     let downgrades = new Map<CVModel2, EDerivativeQuality>();
     /** Separate upgrade path. We compute uprgades first but apply them last */
     let upgrades = new Map<CVModel2, EDerivativeQuality>();
@@ -437,7 +431,6 @@ export default class CVDerivativesController extends Component{
           textureSizeBeforeUpgrades += getSize(item.model, item.qualityRequest) - getSize(item.model, item.model.ins.quality.value);
       })
     }
-
 
     //Now we decide what to downgrade
 
@@ -572,16 +565,4 @@ export default class CVDerivativesController extends Component{
             enabled: !!data.enabled,
         });
     }
-
-    toData(): ILOD
-    {
-        const ins = this.ins;
-        const data: Partial<ILOD> = {};
-
-        data.enabled = ins.enabled.value;
-        
-        return data as ILOD;
-    }
-
-
 }

@@ -12,11 +12,22 @@ function documentWithSetup()
         background: { style: "LinearGradient", color0: [ 0, 0, 1 ], color1: [ 1, 1, 0 ] },
         tape: { enabled: true, markerStyle: "Ring", startPosition: [ 1, 2, 3 ], startDirection: [ 0, 1, 0 ], endPosition: [ 4, 5, 6 ], endDirection: [ 0, 0, 1 ] },
         slicer: { enabled: true, axis: "Y", position: 0.25, inverted: true, color: [ 0.5, 0.5, 0.5 ] },
+        interface: { visible: false, logo: false, menu: true, tools: false },
+        reader: { enabled: true, position: "Right" },
+        viewer: { shader: "Clay", exposure: 1.5, toneMapping: true, gamma: 2.2, isWallMountAR: true, arScale: 2,
+            annotationsVisible: true, introEnabled: false, activeTags: "a", sortedTags: "a, b", radioTags: true },
+        navigation: { enabled: false, autoZoom: false, autoRotation: true, autoRotationSpeed: 5, lightsFollowCamera: false, type: "Orbit",
+            orbit: { orbit: [ -10, 20, 0 ], offset: [ 0, 0, 50 ], pivot: [ 1, 2, 3 ],
+                minOrbit: [ -45, null, null ], maxOrbit: [ 45, null, null ], minOffset: [ null, null, 1 ], maxOffset: [ null, null, 200 ] } },
+        environment: { index: 1, visible: false, rotation: [ 0, 90, 0 ] },
+        derivatives: { enabled: false },
+        language: { language: "FR" },
     });
     return data;
 }
 
-const features = [ "floor", "grid", "background", "tape", "slicer" ];
+const features = [ "floor", "grid", "background", "tape", "slicer",
+    "interface", "reader", "viewer", "navigation", "environment", "derivatives", "language" ];
 /** As CVStoryApplication writes it: numbers to 7 decimals. */
 const copy = (data: any) => JSON.parse(JSON.stringify(data, (key, value) =>
     typeof value === "number" ? parseFloat(value.toFixed(7)) : value));
