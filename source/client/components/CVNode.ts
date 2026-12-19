@@ -19,7 +19,7 @@ import { Vector3, Matrix4, Quaternion, Euler, MathUtils, EulerOrder, Box3 } from
 
 import CTransform, { ERotationOrder } from "@ff/scene/components/CTransform";
 
-import { INode } from "client/schema/document";
+import { Fields } from "client/store/RecordStore";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -38,8 +38,6 @@ export default class CVNode extends CTransform
 
     static readonly text: string = "Transform";
     static readonly icon: string = "";
-
-    private _savedDocumentData: any = {};
 
     get settingProperties() {
         return [
@@ -75,21 +73,15 @@ export default class CVNode extends CTransform
         return true;
     }
 
-    fromData(data: INode)
+    /** Sets position, rotation and scale from the node's translation, rotation (a quaternion) and scale, or its matrix. */
+    fromRecord(data: Fields)
     {
-        this._savedDocumentData = JSON.parse(JSON.stringify(data));
-        this.setFromSavedData();
-    }
-
-    setFromSavedData(){
         const { position, rotation, order, scale } = this.ins;
-        const data = this._savedDocumentData;
 
         const orderTag = ERotationOrder[order.getValidatedValue()] as EulerOrder;
-        if(data.name) this.object3D.name = data.name;
 
         if (data.matrix) {
-            _mat4.fromArray(data.matrix);
+            _mat4.fromArray(data.matrix as number[]);
             _mat4.decompose(_vec3a, _quat, _vec3b);
             _vec3a.toArray(position.value);
             _euler.setFromQuaternion(_quat, orderTag); 
@@ -101,37 +93,39 @@ export default class CVNode extends CTransform
             scale.set();
         }
         else {
-            position.setValue(data.translation ? data.translation.slice() : defaultPosition.toArray());
+            position.setValue(data.translation ? (data.translation as number[]).slice() : defaultPosition.toArray());
             if (data.rotation) {
-                _quat.fromArray(data.rotation);
+                _quat.fromArray(data.rotation as number[]);
                 _euler.setFromQuaternion(_quat, orderTag);
                 _vec3a.setFromEuler(_euler).multiplyScalar(MathUtils.RAD2DEG).toArray(rotation.value);
                 rotation.set();
             } else {
                 rotation.setValue(defaultRotation.toArray());
             }
-            scale.setValue(data.scale? data.scale.slice():defaultScale.toArray());
+            scale.setValue(data.scale ? (data.scale as number[]).slice() : defaultScale.toArray());
             // this updates the matrix from the PRS properties
             this.transform.changed = true;
         }
     }
 
-    toData(): INode
+    /** The node's translation, rotation and scale, from the inputs: the matrix follows them only at the next update. */
+    toRecord(): Fields
     {
-        this.object3D.matrix.decompose(_vec3a, _quat, _vec3b);
+        const { position, rotation, order, scale } = this.ins;
+        const [ x, y, z ] = rotation.value;
+        _euler.set(x * MathUtils.DEG2RAD, y * MathUtils.DEG2RAD, z * MathUtils.DEG2RAD, ERotationOrder[order.getValidatedValue()] as EulerOrder);
+        _quat.setFromEuler(_euler);
 
-        const data: Partial<INode> = {};
-
-        if (!_vec3a.equals(defaultPosition)) {
-            data.translation = _vec3a.toArray();
+        const data: Fields = {};
+        if (!_vec3a.fromArray(position.value).equals(defaultPosition)) {
+            data.translation = position.cloneValue();
         }
         if (!_quat.equals(defaultRotation)) {
             data.rotation = _quat.toArray();
         }
-        if (!_vec3b.equals(defaultScale)) {
-            data.scale = _vec3b.toArray();
+        if (!_vec3b.fromArray(scale.value).equals(defaultScale)) {
+            data.scale = scale.cloneValue();
         }
-
-        return data as INode;
+        return data;
     }
 }

@@ -18,7 +18,8 @@
 import CCamera, { EProjection } from "@ff/scene/components/CCamera";
 import { Node, types } from "@ff/scene/components/CObject3D";
 
-import { IDocument, INode, ICamera } from "client/schema/document";
+import { ICamera } from "client/schema/document";
+import { Fields } from "client/store/RecordStore";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -29,7 +30,6 @@ export default class CVCamera extends CCamera
     static readonly text: string = "Camera";
     static readonly icon: string = "video";
 
-    private _savedDocumentData: ICamera; 
 
     protected static readonly cameraAddIns = {
         autoNearFar: types.Boolean("Frustum.AutoNearFar", true),
@@ -54,43 +54,33 @@ export default class CVCamera extends CCamera
         this.object3D.layers.enable(1);  // enable rendering of non-pickable layer
     }
 
-    fromDocument(document: IDocument, node: INode): number
+    fromRecord(data: Fields)
     {
-        if (!isFinite(node.camera)) {
-            throw new Error("camera property missing in node");
-        }
-        this._savedDocumentData = JSON.parse(JSON.stringify(document.cameras[node.camera]));
-        this.setFromSavedData();
+        const { perspective, orthographic } = data as any;
 
-        return node.camera;
-    }
-
-    setFromSavedData(){
-        const data = this._savedDocumentData;
-
-        if(data.autoNearFar != undefined) {
-            this.addIns.autoNearFar.setValue(data.autoNearFar);
+        if (data.autoNearFar != undefined) {
+            this.addIns.autoNearFar.setValue(data.autoNearFar as boolean);
         }
 
         if (data.type === "perspective") {
             this.ins.copyValues({
                 projection: EProjection.Perspective,
-                fov: data.perspective.yfov,
-                near: data.perspective.znear,
-                far: data.perspective.zfar
+                fov: perspective.yfov,
+                near: perspective.znear,
+                far: perspective.zfar
             });
         }
         else {
             this.ins.copyValues({
                 projection: EProjection.Orthographic,
-                size: data.orthographic.ymag,
-                near: data.orthographic.znear,
-                far: data.orthographic.zfar
+                size: orthographic.ymag,
+                near: orthographic.znear,
+                far: orthographic.zfar
             });
         }
     }
 
-    toDocument(document: IDocument, node: INode): number
+    toRecord(): Fields
     {
         const ins = this.ins;
 
@@ -114,10 +104,6 @@ export default class CVCamera extends CCamera
         }
 
         data.autoNearFar = this.addIns.autoNearFar.value;
-
-        document.cameras = document.cameras || [];
-        const cameraIndex = document.cameras.length;
-        document.cameras.push(data);
-        return cameraIndex;
+        return data as any;
     }
 }

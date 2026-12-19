@@ -6,11 +6,12 @@
 * @author Carsten Schnober <c.schnober@esciencecenter.nl>
 */
 
-import { EShadowMapResolution } from "@ff/scene/components/CLight";
+import { FieldMap, readFields, writeFields } from "client/store/setupFields";
+import { Fields } from "client/store/RecordStore";
 import CSunLight from "@ff/scene/components/CSunLight";
 import { createDayjsUtc } from "@ff/graph/propertyTypes";
 import dayjs from "dayjs";
-import { ColorRGB, IDocument, ILight, INode, TLightType } from "../../schema/document";
+import { TLightType } from "../../schema/document";
 import { ICVLight } from "./CVLight";
 import NVNode from "client/nodes/NVNode";
 import { Vector3 } from "three";
@@ -20,12 +21,44 @@ const _vec3 = new Vector3();
 
 export default class CVSunLight extends CSunLight implements ICVLight {
     static readonly typeName: string = "CVSunLight";
+    /** The document's fields, and the inputs they set. */
+    static readonly fields: FieldMap = {
+        enabled: [ "enabled" ],
+        color: [ "color" ],
+        intensity: [ "intensity" ],
+        "sun.timezone": [ "timezone" ],
+        "sun.latitude": [ "latitude" ],
+        "sun.longitude": [ "longitude" ],
+        "sun.intensityFactor": [ "intensityFactor" ],
+        shadowSize: [ "shadowSize?" ],
+        shadowEnabled: [ "shadowEnabled?" ],
+        shadowResolution: [ "shadowResolution?" ],
+        shadowBlur: [ "shadowBlur?" ],
+        shadowIntensity: [ "shadowIntensity?" ],
+    };
+
+    /** The fields, and the date and time, read in the document's time zone. */
+    fromRecord(data: Fields)
+    {
+        readFields(this, CVSunLight.fields, data);
+        const sun = data.sun as any;
+        const zone = (sun?.timezone ?? "").trim() || Intl.DateTimeFormat().resolvedOptions().timeZone;
+        this.ins.datetime.setValue(sun?.datetime !== undefined
+            ? createDayjsUtc(dayjs(sun.datetime).tz(zone).format("YYYY-MM-DDTHH:mm:ss"))
+            : this.ins.datetime.schema.preset);
+    }
+
+    toRecord(): Fields
+    {
+        const data = writeFields(this, CVSunLight.fields);
+        (data.sun as Fields).datetime = this.ins.datetime.value.tz(this.ins.timezone.value, true).format();
+        return data;
+    }
     static readonly type: TLightType = "sun";
     static readonly text: string = "Sun";
     static readonly icon: string = "sun";
     static readonly isGraphSingleton = true;
 
-    private _savedDocumentData;
 
     get settingProperties() {
         return [
@@ -86,91 +119,5 @@ export default class CVSunLight extends CSunLight implements ICVLight {
         }
 
         return true;
-    }
-
-    fromDocument(document: IDocument, node: INode): number {
-        if (!isFinite(node.light)) {
-            throw new Error("light property missing in node");
-        }
-        this._savedDocumentData = JSON.parse(JSON.stringify(document.lights[node.light]));
-        this._savedDocumentData.name = node.name;
-        this.setFromSavedData();
-        return node.light;
-    }
-    
-    setFromSavedData() {
-        const ins = this.ins;
-        const data = this._savedDocumentData;
-
-        if (data.type !== "sun") {
-            throw new Error("light type mismatch: not a sun light");
-        }
-
-        ins.name.setValue(data.name);
-
-        const zone = (data.sun?.timezone ?? "").trim() || Intl.DateTimeFormat().resolvedOptions().timeZone;
-        const datetime = data.sun?.datetime !== undefined
-            ? createDayjsUtc(dayjs(data.sun.datetime).tz(zone).format("YYYY-MM-DDTHH:mm:ss"))
-            : ins.datetime.schema.preset;
-
-        ins.copyValues({
-            enabled: data.enabled !== undefined ? data.enabled : ins.enabled.schema.preset,
-            color: data.color !== undefined ? data.color : ins.color.schema.preset,
-            intensity: data.intensity !== undefined ? data.intensity : ins.intensity.schema.preset,
-            datetime,
-            timezone: data.sun?.timezone !== undefined ? data.sun.timezone : ins.timezone.schema.preset,
-            latitude: data.sun?.latitude !== undefined ? data.sun.latitude : ins.latitude.schema.preset,
-            longitude: data.sun?.longitude !== undefined ? data.sun.longitude : ins.longitude.schema.preset,
-            intensityFactor: data.sun?.intensityFactor !== undefined ? data.sun.intensityFactor : ins.intensityFactor.schema.preset,
-
-            position: ins.position.schema.preset,
-            target: ins.target.schema.preset,
-
-            shadowEnabled: data.shadowEnabled || false,
-            shadowSize: data.shadowSize !== undefined ? data.shadowSize : ins.shadowSize.schema.preset,
-            shadowResolution: data.shadowResolution !== undefined ? EShadowMapResolution[data.shadowResolution] || 0 : ins.shadowResolution.schema.preset,
-            shadowBlur: data.shadowBlur !== undefined ? data.shadowBlur : ins.shadowBlur.schema.preset,
-            shadowIntensity: data.shadowIntensity !== undefined ? data.shadowIntensity : ins.shadowIntensity.schema.preset,
-        });
-    }
-
-    toDocument(document: IDocument, node: INode): number {
-        const ins = this.ins;
-
-        const data: ILight = {
-            type: CVSunLight.type,
-            enabled: ins.enabled.value,
-            color: ins.color.cloneValue() as ColorRGB,
-            intensity: ins.intensity.value,
-            sun: {
-                datetime: ins.datetime.value.tz(ins.timezone.value, true).format(),
-                timezone: ins.timezone.value,
-                latitude: ins.latitude.value,
-                longitude: ins.longitude.value,
-                intensityFactor: ins.intensityFactor.value,
-            }
-        };
-
-        if (ins.shadowEnabled.value) {
-            data.shadowEnabled = true;
-
-            if (!ins.shadowSize.isDefault()) {
-                data.shadowSize = ins.shadowSize.value;
-            }
-            if (!ins.shadowBlur.isDefault()) {
-                data.shadowBlur = ins.shadowBlur.value;
-            }
-            if (!ins.shadowResolution.isDefault()) {
-                data.shadowResolution = EShadowMapResolution[ins.shadowResolution.value];
-            }
-            if (!ins.shadowIntensity.isDefault()) {
-                data.shadowIntensity = ins.shadowIntensity.value;
-            }
-        }
-
-        document.lights = document.lights || [];
-        const lightIndex = document.lights.length;
-        document.lights.push(data);
-        return lightIndex;
     }
 }

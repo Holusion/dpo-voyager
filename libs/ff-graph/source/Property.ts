@@ -258,8 +258,9 @@ export default class Property<T = any> extends Publisher
         }
 
         const link = new PropertyLink(source, this, sourceIndex, destinationIndex);
-        source.addOutLink(link);
+        // linked before the first push, so what it sets reads as linked
         this.addInLink(link);
+        source.addOutLink(link);
     }
 
     unlinkTo(destination: Property, sourceIndex?: number, destinationIndex?: number)

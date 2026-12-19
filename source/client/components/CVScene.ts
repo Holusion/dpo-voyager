@@ -15,13 +15,15 @@
  * limitations under the License.
  */
 
+import DocumentRecord, { asRuntime } from "client/store/DocumentRecord";
+import { FieldMap } from "client/store/setupFields";
 import { Vector3, Box3, Plane, Object3D, PerspectiveCamera, OrthographicCamera, Spherical, LightShadow } from "three";
 
 import { IComponentEvent, types } from "@ff/graph/Component";
 
 import Property from "@ff/graph/Property";
 
-import { EUnitType, TUnitType } from "client/schema/common";
+import { EUnitType } from "client/schema/common";
 import { IDocument, IScene } from "client/schema/document";
 
 import CVNode from "./CVNode";
@@ -31,7 +33,7 @@ import CTransform from "client/../../libs/ff-scene/source/components/CTransform"
 import CVCamera from "./CVCamera";
 import CVSetup from "./CVSetup";
 import CRenderer from "client/../../libs/ff-scene/source/components/CRenderer";
-import { CLight, ICVLight } from "./lights/CVLight";
+import { CLight } from "./lights/CVLight";
 import CDirectionalLight from "@ff/scene/components/CDirectionalLight";
 import CAmbientLight from "@ff/scene/components/CAmbientLight";
 import CHemisphereLight from "@ff/scene/components/CHemisphereLight";
@@ -59,6 +61,11 @@ function light_has_distance(l :CLight): l is (CLight & {ins: {distance: Property
 export default class CVScene extends CVNode
 {
     static readonly typeName: string = "CVScene";
+
+    /** The scene's fields in the document, and the inputs they set. */
+    static readonly fields: FieldMap = {
+        units: [ "units" ],
+    };
 
     static readonly text: string = "Scene";
     static readonly icon: string = "hierarchy";
@@ -120,7 +127,13 @@ export default class CVScene extends CVNode
         });
     }
 
+    /** Derives the scene's bounds, lights and cameras: runtime changes, not edits of the document. */
     update(context)
+    {
+        return asRuntime(() => this.updateScene());
+    }
+
+    protected updateScene()
     {
         const ins = this.ins;
         const outs = this.outs;
@@ -154,39 +167,20 @@ export default class CVScene extends CVNode
         super.dispose();
     }
 
-    fromDocument(document: IDocument, scene: IScene)
+    /** Shows the models, lights and cameras as the document has them, as after loading. */
+    restoreSavedState()
     {
-        this.ins.units.setValue(scene.units ? EUnitType[scene.units] : this.ins.units.schema.preset);
-        this.outs.units.setValue(scene.units ? EUnitType[scene.units] : this.outs.units.schema.preset);
-    }
-
-    toDocument(document: IDocument, scene: IScene)
-    {
-        scene.units = EUnitType[this.ins.units.getValidatedValue()] as TUnitType;
-    }
-    
-    restoreSavedState(){
         this.models.forEach(model => {
-            if(model.hasRestoreState) {
-                (model.transform as CVNode).setFromSavedData();
-                model.fromSavedDocumentState(true);
-            }
+            DocumentRecord.of(model.transform)?.restore();
+            DocumentRecord.of(model)?.restore();
         });
-
-        const lightNode = this.graph.findNodeByName("Lights");
-        const lightsTransform = lightNode.getComponent(CVNode, true);
-
-        lightsTransform?.setFromSavedData();
-        const lightTransforms = lightsTransform?.children as Array<CVNode>;
-        lightTransforms.forEach(lightTransform => {
-            lightTransform.setFromSavedData();
-            const lights = lightTransform.getComponents(CLight) as Array<ICVLight>;
-            lights.forEach(l => l.setFromSavedData())
+        const lights = this.graph.findNodeByName("Lights")?.getComponent(CVNode, true);
+        DocumentRecord.of(lights)?.restore();
+        (lights?.children as CVNode[] || []).forEach(transform => {
+            DocumentRecord.of(transform)?.restore();
+            transform.getComponents(CLight).forEach(light => DocumentRecord.of(light)?.restore());
         });
-        this.cameras.forEach(camera => {
-            camera.setFromSavedData();
-        });
-       
+        this.cameras.forEach(camera => DocumentRecord.of(camera)?.restore());
     }
 
     protected onModelComponent(event: IComponentEvent<CVModel2>)
@@ -331,7 +325,7 @@ export default class CVScene extends CVNode
         this.updateCameraHelper();
     }
 
-    protected updateCameraHelper = () =>
+    protected updateCameraHelper = () => asRuntime(() =>
     {
         const navOffset = this.setup.navigation.ins.offset.value;
         const orbitRadius =  _vec3.set(navOffset[0], navOffset[1], navOffset[2]).length();
@@ -354,7 +348,7 @@ export default class CVScene extends CVNode
                 }
             }
         });
-    }
+    });
 
     protected onModelTransformUpdate(){
         this.ins.modelTransformUpdated.set();

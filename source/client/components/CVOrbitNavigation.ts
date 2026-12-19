@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { asRuntime } from "client/store/DocumentRecord";
 import { Box3, Quaternion, Vector3 } from "three";
 
 import math from "@ff/core/math";
@@ -196,7 +197,13 @@ export default class CVOrbitNavigation extends CObject3D
         }
     }
 
+    /** Moves the camera, and the lights following it: runtime changes, not edits of the document. */
     update()
+    {
+        return asRuntime(() => this.updateNavigation());
+    }
+
+    protected updateNavigation()
     {
         const ins = this.ins;
         const controller = this._controller;
@@ -319,7 +326,13 @@ export default class CVOrbitNavigation extends CObject3D
         return true;
     }
 
+    /** Moves the camera, and the lights following it: runtime changes, not edits of the document. */
     tick()
+    {
+        return asRuntime(() => this.tickNavigation());
+    }
+
+    protected tickNavigation()
     {
         const ins = this.ins;
         const cameraComponent = this._scene.activeCameraComponent;

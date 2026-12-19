@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
+import { FieldMap } from "client/store/setupFields";
 import CLight from "@ff/scene/components/CLight";
 
-import { IDocument, INode, ILight, ColorRGB, TLightType } from "client/schema/document";
+import { ColorRGB, TLightType } from "client/schema/document";
 
 import { ICVLight } from "./CVLight";
 import CVEnvironment from "../CVEnvironment";
@@ -29,12 +30,17 @@ import { INodeChangeEvent } from "@ff/graph/Node";
 export default class CVEnvironmentLight extends CLight implements ICVLight
 {
     static readonly typeName: string = "CVEnvironmentLight";
+    /** The document's fields, and the inputs they set. */
+    static readonly fields: FieldMap = {
+        enabled: [ "enabled" ],
+        intensity: [ "intensity" ],
+        tags: [ "tags?" ],
+    };
     static readonly type: TLightType = "environment";
 
     static readonly text: string = "Environment Light";
     static readonly icon: string = "globe";
 
-    private _savedDocumentData;
  
     canDelete: boolean = false;
 
@@ -79,60 +85,5 @@ export default class CVEnvironmentLight extends CLight implements ICVLight
 
     dispose(): void {
         super.dispose()
-    }
-
-    fromDocument(document: IDocument, node: INode): number
-    {
-        if (!isFinite(node.light)) {
-            throw new Error("light property missing in node");
-        }
-
-        this._savedDocumentData = JSON.parse(JSON.stringify(document.lights[node.light]));
-        this.setFromSavedData();
-        return node.light;
-    }
-    
-    setFromSavedData() {
-        const ins = this.ins;
-        const data = this._savedDocumentData;
-        if (!data) {
-            ins.copyValues({
-                enabled: false,
-                intensity: ins.intensity.schema.preset,
-            });
-            return;
-        }
-        if (data.type !== CVEnvironmentLight.type) {
-            throw new Error("light type mismatch: not an environment light");
-        }
-
-        data.point = data.point || {} as any;
-
-        ins.copyValues({
-            enabled: data.enabled !== undefined ? data.enabled : ins.enabled.schema.preset,
-            intensity: data.intensity !== undefined ? data.intensity : ins.intensity.schema.preset,
-        });
-        ins.tags.setValue(data.tags || "");
-    }
-
-    toDocument(document: IDocument, node: INode): number
-    {
-        const ins = this.ins;
-
-        const data = {
-            enabled: ins.enabled.value,
-            intensity: ins.intensity.value,
-        } as ILight;
-
-        if (ins.tags.value) {
-            data.tags = ins.tags.value;
-        }
-
-        data.type = CVEnvironmentLight.type;
-
-        document.lights = document.lights || [];
-        const lightIndex = document.lights.length;
-        document.lights.push(data);
-        return lightIndex;
     }
 }

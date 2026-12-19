@@ -44,6 +44,23 @@ describe("Document round trip", function() {
         expect(pick(saved.setups[0])).to.deep.equal(pick(data.setups[0]));
     });
 
+    it("saves the lights, cameras and node transforms it loaded", function() {
+        const data = documentWithSetup();
+        data.lights.push({ type: "spot", enabled: true, color: [ 1, 0, 0 ], intensity: 2, tags: "a",
+            spot: { distance: 10, decay: 1, angle: 0.5, penumbra: 0.25 }, shadowEnabled: true, shadowBlur: 3 } as any);
+        data.nodes.push({ name: "Spot", light: data.lights.length - 1, translation: [ 1, 2, 3 ], scale: [ 2, 2, 2 ] } as any);
+        data.scenes[0].nodes.push(data.nodes.length - 1);
+        const saved = save(data);
+
+        expect(saved.lights).to.deep.equal(copy(data.lights));
+        // cameras save their derived near and far planes
+        expect(saved.cameras.map(camera => camera.type)).to.deep.equal(data.cameras.map(camera => camera.type));
+        // the camera's node saves no transform: navigation sets it
+        const transforms = (nodes: any[]) => nodes.filter(node => node.camera === undefined && node.name !== "Model")
+            .map(({ name, translation, rotation, scale }) => ({ name, translation, rotation, scale }));
+        expect(transforms(saved.nodes)).to.deep.equal(transforms(copy(data.nodes)));
+    });
+
     it("saves what it loads, again and again", function() {
         // The first save adds what loading derived: the camera's near and far planes (autoNearFar)
         // and empty meta titles. Every save after it must change nothing.

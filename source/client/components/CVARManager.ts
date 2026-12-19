@@ -20,6 +20,7 @@
  * https://github.com/google/model-viewer/blob/master/packages/model-viewer/src/three-components/ARRenderer.ts
  */
 
+import { asRuntime } from "client/store/DocumentRecord";
 import Component, { IComponentEvent, types } from "@ff/graph/Component";
 import CRenderer from "@ff/scene/components/CRenderer";
 import CTransform from "@ff/scene/components/CTransform";
@@ -452,8 +453,11 @@ export default class CVARManager extends Component
         this.cachedNearPlane = this.camera.near;
         this.cachedFarPlane = this.camera.far;
         // May want to set these to more dynamic values
-        this.vScene.activeCameraComponent.ins.near.setValue(0.01);
-        this.vScene.activeCameraComponent.ins.far.setValue(1000);
+        // the viewer's own planes while in AR: not an edit of the document
+        asRuntime(() => {
+            this.vScene.activeCameraComponent.ins.near.setValue(0.01);
+            this.vScene.activeCameraComponent.ins.far.setValue(1000);
+        });
     }
 
     protected resetScene() {
@@ -466,8 +470,11 @@ export default class CVARManager extends Component
         }      
         camera.position.set(0, 0, 0);
         camera.rotation.set(0, 0, 0);
-        this.vScene.activeCameraComponent.ins.near.setValue(this.cachedNearPlane);
-        this.vScene.activeCameraComponent.ins.far.setValue(this.cachedFarPlane);
+        // the viewer's own planes while in AR: not an edit of the document
+        asRuntime(() => {
+            this.vScene.activeCameraComponent.ins.near.setValue(this.cachedNearPlane);
+            this.vScene.activeCameraComponent.ins.far.setValue(this.cachedFarPlane);
+        });
         camera.updateMatrix(); 
 
         // reset lights

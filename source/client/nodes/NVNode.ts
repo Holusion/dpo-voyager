@@ -18,7 +18,8 @@
 import Component from "@ff/graph/Component";
 import Node from "@ff/graph/Node";
 
-import { IDocument } from "client/schema/document";
+import { IDocument, INode } from "client/schema/document";
+import DocumentRecord from "client/store/DocumentRecord";
 
 import CVNode from "../components/CVNode";
 
@@ -82,7 +83,8 @@ export default class NVNode extends Node
     fromDocument(document: IDocument, nodeIndex: number,  pathMap: Map<string, Component>)
     {
         const node = document.nodes[nodeIndex];
-        this.transform.fromData(node);
+        const { translation, rotation, scale, matrix } = node;
+        DocumentRecord.load(this.transform, this.id, JSON.parse(JSON.stringify({ translation, rotation, scale, matrix })));
 
         pathMap.set(`node/${nodeIndex}`, this.transform);
 
@@ -103,7 +105,7 @@ export default class NVNode extends Node
         }
         if (isFinite(node.camera)) {
             this.addTag("controlled");
-            this.createComponent(CVCamera).fromDocument(document, node);
+            DocumentRecord.load(this.createComponent(CVCamera), this.id, copy(document.cameras[node.camera]));
             pathMap.set(`camera/${node.camera}`, this.camera);
             name = "Camera";
         }
@@ -112,7 +114,9 @@ export default class NVNode extends Node
             const type = document.lights[node.light].type;
             let LightType = lightTypes.find(L=>(L as any).type == type);
             if(!LightType) throw new Error(`unknown light type: '${type}'`);
-            this.createComponent<ICVLight>(LightType).fromDocument(document, node);
+            const light = this.createComponent<ICVLight>(LightType);
+            DocumentRecord.load(light, this.id, copy(document.lights[node.light]), { type });
+            light.ins.name.setValue(node.name);
             name = LightType.text;
             pathMap.set(`light/${node.light}`, this.light);
         }
@@ -160,7 +164,7 @@ export default class NVNode extends Node
 
         document.nodes = document.nodes || [];
         const nodeIndex = document.nodes.length;
-        const node = ((this.camera)? {} : this.transform.toData());
+        const node = this.camera ? {} : copy(DocumentRecord.data(this.transform)) as INode;
         document.nodes.push(node);
 
         pathMap.set(this.transform, `node/${nodeIndex}`);
@@ -176,11 +180,11 @@ export default class NVNode extends Node
             pathMap.set(this.model, `model/${node.model}`);
         }
         if (this.camera && components.camera) {
-            node.camera = this.camera.toDocument(document, node);
+            node.camera = push(document, "cameras", DocumentRecord.data(this.camera));
             pathMap.set(this.camera, `camera/${node.camera}`);
         }
         if (this.light && components.light) {
-            node.light = this.light.toDocument(document, node);
+            node.light = push(document, "lights", DocumentRecord.data(this.light, { type: (this.light.constructor as any).type }));
             pathMap.set(this.light, `light/${node.light}`);
         }
         if (this.meta && components.meta) {
@@ -223,4 +227,13 @@ export default class NVNode extends Node
 
         return false;
     }
+}
+
+const copy = (data: any): any => JSON.parse(JSON.stringify(data));
+
+/** Adds a copy of a component's data to one of the document's lists, returning its index. */
+function push(document: IDocument, list: "cameras" | "lights" | "models" | "metas", data: any): number
+{
+    const items: any[] = (document as any)[list] ||= [];
+    return items.push(copy(data)) - 1;
 }

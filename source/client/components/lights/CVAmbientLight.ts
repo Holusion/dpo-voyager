@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
+import { FieldMap } from "client/store/setupFields";
 import CAmbientLight from "@ff/scene/components/CAmbientLight";
 
-import { IDocument, INode, ILight, ColorRGB, TLightType } from "client/schema/document";
+import { TLightType } from "client/schema/document";
 
 import { ICVLight } from "./CVLight";
 
@@ -26,12 +27,18 @@ import { ICVLight } from "./CVLight";
 export default class CVAmbienLight extends CAmbientLight implements ICVLight
 {
     static readonly typeName: string = "CVAmbientLight";
+    /** The document's fields, and the inputs they set. */
+    static readonly fields: FieldMap = {
+        enabled: [ "enabled" ],
+        color: [ "color" ],
+        intensity: [ "intensity" ],
+        tags: [ "tags?" ],
+    };
     static readonly type: TLightType = "ambient";
 
     static readonly text: string = "Ambient Light";
     static readonly icon: string = "globe";
 
-    private _savedDocumentData;
 
     get settingProperties() {
         return [
@@ -53,57 +60,5 @@ export default class CVAmbienLight extends CAmbientLight implements ICVLight
 
     dispose(): void {
         super.dispose()
-    }
-
-    fromDocument(document: IDocument, node: INode): number
-    {
-        if (!isFinite(node.light)) {
-            throw new Error("light property missing in node");
-        }
-        this._savedDocumentData = JSON.parse(JSON.stringify(document.lights[node.light]));
-        this._savedDocumentData.name = node.name;
-        this.setFromSavedData();
-        return node.light;
-    }
-    
-    setFromSavedData() {
-        const ins = this.ins;
-        const data = this._savedDocumentData;
-
-        if (data.type !== CVAmbienLight.type) {
-            throw new Error("light type mismatch: not an ambient light");
-        }
-
-        ins.name.setValue(data.name);
-        data.point = data.point || {} as any;
-
-        ins.copyValues({
-            enabled: data.enabled !== undefined ? data.enabled : ins.enabled.schema.preset,
-            color: data.color !== undefined ? data.color : ins.color.schema.preset,
-            intensity: data.intensity !== undefined ? data.intensity : ins.intensity.schema.preset,
-        });
-        ins.tags.setValue(data.tags || "");
-    }
-
-    toDocument(document: IDocument, node: INode): number
-    {
-        const ins = this.ins;
-
-        const data = {
-            enabled: ins.enabled.value,
-            color: ins.color.cloneValue() as ColorRGB,
-            intensity: ins.intensity.value,
-        } as ILight;
-
-        if (ins.tags.value) {
-            data.tags = ins.tags.value;
-        }
-
-        data.type = CVAmbienLight.type;
-
-        document.lights = document.lights || [];
-        const lightIndex = document.lights.length;
-        document.lights.push(data);
-        return lightIndex;
     }
 }

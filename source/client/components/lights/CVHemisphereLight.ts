@@ -15,9 +15,10 @@
  * limitations under the License.
  */
 
+import { FieldMap } from "client/store/setupFields";
 import CHemisphereLight from "@ff/scene/components/CHemisphereLight";
 
-import { IDocument, INode, ILight, ColorRGB, TLightType } from "client/schema/document";
+import { TLightType } from "client/schema/document";
 
 import { ICVLight } from "./CVLight";
 
@@ -26,12 +27,19 @@ import { ICVLight } from "./CVLight";
 export default class CVHemisphereLight extends CHemisphereLight implements ICVLight
 {
     static readonly typeName: string = "CVHemisphereLight";
+    /** The document's fields, and the inputs they set. */
+    static readonly fields: FieldMap = {
+        enabled: [ "enabled" ],
+        color: [ "color" ],
+        intensity: [ "intensity" ],
+        tags: [ "tags?" ],
+        "hemisphere.ground": [ "ground" ],
+    };
     static readonly type: TLightType = "hemisphere";
 
     static readonly text: string = "Hemisphere Light";
     static readonly icon: string = "half-sun";
 
-    private _savedDocumentData;
 
     get settingProperties() {
         return [
@@ -55,62 +63,5 @@ export default class CVHemisphereLight extends CHemisphereLight implements ICVLi
 
     dispose(): void {
         super.dispose()
-    }
-
-    fromDocument(document: IDocument, node: INode): number
-    {
-        if (!isFinite(node.light)) {
-            throw new Error("light property missing in node");
-        }
-
-        this._savedDocumentData = JSON.parse(JSON.stringify(document.lights[node.light]));
-        this._savedDocumentData.name = node.name;
-        this.setFromSavedData();
-        return node.light;
-    }
-    
-    setFromSavedData() {
-        const ins = this.ins;
-        const data = this._savedDocumentData;
-
-        if (data.type !== CVHemisphereLight.type) {
-            throw new Error("light type mismatch: not an hemisphere light");
-        }
-
-        ins.name.setValue(data.name);
-        data.point = data.point || {} as any;
-
-        ins.copyValues({
-            enabled: data.enabled !== undefined ? data.enabled : ins.enabled.schema.preset,
-            color: data.color !== undefined ? data.color : ins.color.schema.preset,
-            intensity: data.intensity !== undefined ? data.intensity : ins.intensity.schema.preset,
-            ground: data.hemisphere?.ground ?? ins.ground.schema.preset,
-        });
-        ins.tags.setValue(data.tags || "");
-    }
-
-    toDocument(document: IDocument, node: INode): number
-    {
-        const ins = this.ins;
-
-        const data = {
-            enabled: ins.enabled.value,
-            color: ins.color.cloneValue() as ColorRGB,
-            intensity: ins.intensity.value,
-            hemisphere:{
-              ground: ins.ground.cloneValue() as ColorRGB,
-            }
-        } as ILight;
-
-        if (ins.tags.value) {
-            data.tags = ins.tags.value;
-        }
-
-        data.type = CVHemisphereLight.type;
-
-        document.lights = document.lights || [];
-        const lightIndex = document.lights.length;
-        document.lights.push(data);
-        return lightIndex;
     }
 }

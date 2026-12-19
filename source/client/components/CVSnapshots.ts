@@ -15,6 +15,7 @@
  * limitations under the License.
  */
 
+import { asRuntime } from "client/store/DocumentRecord";
 import { Dictionary } from "@ff/core/types";
 import Component from "@ff/graph/Component";
 import CTweenMachine, { EEasingCurve, IDeltaState, ITargetEntry, ITweenState } from "@ff/graph/components/CTweenMachine";
@@ -79,6 +80,12 @@ export default class CVSnapshots extends CTweenMachine
 
         super.update(context);
         return true;
+    }
+
+    /** Shows a view: what it sets is the tour's, not an edit of the document. */
+    protected setValues(valuesA: any[], valuesB?: any[], factor?: number, doSwitch?: boolean)
+    {
+        asRuntime(() => super.setValues(valuesA, valuesB, factor, doSwitch));
     }
 
     /** Enter or leave authored views using a short arc, ending on the saved turn. */

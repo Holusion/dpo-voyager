@@ -17,7 +17,7 @@
 
 import CLight from "@ff/scene/components/CLight";
 
-import { IDocument, INode } from "client/schema/document";
+import { Fields } from "client/store/RecordStore";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -33,9 +33,9 @@ export enum ELightType {
     sun,
 }
 
+/** A light: its document data are kept by a DocumentRecord, through its fields map. */
 export interface ICVLight extends CLight
 {
-    fromDocument(document: IDocument, node: INode): void;
-    toDocument(document: IDocument, node: INode): number;
-    setFromSavedData() : void;
+    fromRecord?(data: Fields): void;
+    toRecord?(): Fields;
 }

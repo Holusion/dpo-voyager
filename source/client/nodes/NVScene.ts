@@ -23,6 +23,7 @@ import CVScene from "../components/CVScene";
 import CVSetup from "../components/CVSetup";
 import CVMeta from "../components/CVMeta";
 import Component from "@ff/graph/Component";
+import DocumentRecord from "client/store/DocumentRecord";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -49,7 +50,7 @@ export default class NVScene extends NVNode
             this.name = scene.name;
         }
 
-        this.scene.fromDocument(document, scene);
+        DocumentRecord.load(this.scene, this.id, { units: scene.units });
 
         // serialize additional scene components
         if (isFinite(scene.meta)) {
@@ -87,7 +88,7 @@ export default class NVScene extends NVNode
             scene.name = this.name;
         }
 
-        this.scene.toDocument(document, scene);
+        Object.assign(scene, DocumentRecord.data(this.scene));
 
         // serialize node tree
         const children = this.transform.children
