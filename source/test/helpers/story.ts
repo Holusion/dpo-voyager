@@ -158,3 +158,10 @@ export function createDocumentData(models: IModelFixture[], metas: any[] = [], s
 
     return data;
 }
+
+/** Forgets the undo history, as after edits a test makes to set up its document. */
+export function forgetHistory(story: IStory)
+{
+    const store = story.document.store as any;
+    store.undoStack.length = store.redoStack.length = 0;
+}

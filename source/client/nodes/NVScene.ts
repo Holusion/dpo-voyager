@@ -75,6 +75,7 @@ export default class NVScene extends NVNode
                 this.setup.snapshots.fromData(setupData.snapshots, pathMap);
             }
         }
+        this.setup.snapshots.commitTargets("import");
     }
 
     toDocument(document: IDocument, pathMap: Map<Component, string>, components?: INodeComponents): number

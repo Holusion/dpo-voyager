@@ -7,7 +7,7 @@ import CVModel2 from "client/components/CVModel2";
 import { EEasingCurve } from "client/components/CVSnapshots";
 import DocumentRecord, { asRuntime } from "client/store/DocumentRecord";
 
-import { createStory, createDocumentData, IStory } from "../helpers/story";
+import { createStory, createDocumentData, forgetHistory, IStory } from "../helpers/story";
 
 describe("Scene components in the document store", function() {
 
@@ -62,6 +62,7 @@ describe("Scene components in the document store", function() {
         const values = machine.getCurrentValues();
         values[values.length - 1] = 5;
         machine.setState({ id: "step", values, curve: EEasingCurve.Linear, duration: 1, threshold: 0.5 });
+        forgetHistory(story);
         machine.ins.id.setValue("step");
         machine.ins.recall.set();
         story.update();

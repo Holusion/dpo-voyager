@@ -32,7 +32,6 @@ import CVAnnotationView, { IAnnotationsUpdateEvent, IAnnotationClickEvent } from
 
 import AnnotationsTaskView from "../ui/story/AnnotationsTaskView";
 import CVScene from "client/components/CVScene";
-import { ELanguageType, DEFAULT_LANGUAGE } from "client/schema/common";
 import { getMeshTransform } from "client/utils/Helpers";
 import CVSnapshots, { EEasingCurve } from "./CVSnapshots";
 import CPulse from "@ff/graph/components/CPulse";
@@ -200,16 +199,18 @@ export default class CVAnnotationsTask extends CVTask
     {
         const machine = this._machine;
 
-        const id = machine.setState({
-            values: machine.keepCameraValues(machine.getCurrentValues()),
-            curve: EEasingCurve.EaseOutQuad,
-            duration: 1.0,
-            threshold: 0.5,
-        });
+        this.activeDocument.store.group(() => {
+            const id = machine.setState({
+                values: machine.keepCameraValues(machine.getCurrentValues()),
+                curve: EEasingCurve.EaseOutQuad,
+                duration: 1.0,
+                threshold: 0.5,
+            });
 
-        const annotation = this.activeAnnotations.activeAnnotation;
-        annotation.set("viewId", id);
-        this.activeAnnotations.updateAnnotation(annotation, true);
+            const annotation = this.activeAnnotations.activeAnnotation;
+            annotation.set("viewId", id);
+            this.activeAnnotations.updateAnnotation(annotation, true);
+        });
 
     }
 
@@ -224,10 +225,12 @@ export default class CVAnnotationsTask extends CVTask
     deleteAnnotationView()
     {
         const machine = this._machine;
-        machine.deleteState(this.selectedState);
-        const annotation = this.activeAnnotations.activeAnnotation;
-        annotation.set("viewId", "");
-        this.activeAnnotations.updateAnnotation(annotation, true);
+        this.activeDocument.store.group(() => {
+            machine.deleteState(this.selectedState);
+            const annotation = this.activeAnnotations.activeAnnotation;
+            annotation.set("viewId", "");
+            this.activeAnnotations.updateAnnotation(annotation, true);
+        });
     }
 
     protected onPointerUp(event: IPointerEvent)

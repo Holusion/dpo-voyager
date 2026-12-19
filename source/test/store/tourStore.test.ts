@@ -4,7 +4,7 @@ import CVTours from "client/components/CVTours";
 import CVToursTask from "client/components/CVToursTask";
 import { EEasingCurve } from "client/components/CVSnapshots";
 
-import { activateTask, createStory, createDocumentData, IStory } from "../helpers/story";
+import { activateTask, createStory, createDocumentData, forgetHistory, IStory } from "../helpers/story";
 
 describe("Tours in the document store", function() {
 
@@ -33,6 +33,7 @@ describe("Tours in the document store", function() {
         task = activateTask(story, CVToursTask);
         const machine = story.document.setup.snapshots;
         [ "s1", "s2" ].forEach(id => machine.setState({ id, values: machine.getCurrentValues(), curve: EEasingCurve.Linear, duration: 1, threshold: 0.5 }));
+        forgetHistory(story);
     });
 
     it("loads tours into the store, as imported, and saves them from it", function() {

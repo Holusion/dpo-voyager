@@ -102,19 +102,22 @@ export default class CVToursTask extends CVTask
 
             // tour step actions
             if (ins.createStep.changed) {
-                const id = machine.setState({
-                    values: machine.getCurrentValues(),
-                    curve: EEasingCurve.EaseOutQuad,
-                    duration: 1.5,
-                    threshold: 0.5,
-                });
+                // the step and the view it shows undo as one
+                tours.store.group(() => {
+                    const id = machine.setState({
+                        values: machine.getCurrentValues(),
+                        curve: EEasingCurve.EaseOutQuad,
+                        duration: 1.5,
+                        threshold: 0.5,
+                    });
 
-                tours.insertStep(tour, {
-                    title: "",
-                    titles: { [ELanguageType[languageManager.ins.primarySceneLanguage.value]]: languageManager.getSceneSetupLocalizedString("New Step #") + _nextStepIndex++ },
-                    altTexts: {},
-                    id
-                }, stepIndex + 1);
+                    tours.insertStep(tour, {
+                        title: "",
+                        titles: { [ELanguageType[languageManager.ins.primarySceneLanguage.value]]: languageManager.getSceneSetupLocalizedString("New Step #") + _nextStepIndex++ },
+                        altTexts: {},
+                        id
+                    }, stepIndex + 1);
+                });
 
                 tours.ins.stepIndex.setValue(stepIndex + 1);
                 return true;

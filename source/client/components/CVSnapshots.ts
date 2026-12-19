@@ -16,6 +16,7 @@
  */
 
 import { asRuntime } from "client/store/DocumentRecord";
+import RecordStore, { Fields, IChange, Op } from "client/store/RecordStore";
 import { Dictionary } from "@ff/core/types";
 import Component from "@ff/graph/Component";
 import CTweenMachine, { EEasingCurve, IDeltaState, ITargetEntry, ITweenState } from "@ff/graph/components/CTweenMachine";
@@ -44,6 +45,8 @@ export default class CVSnapshots extends CTweenMachine
     targetFeatures: Dictionary<boolean> = {};
     deltaStates: IDeltaState[] = [];
     private _deltaTargetCache: ITargetEntry[] = null;
+    private _reading = false;
+    private _unsubscribe: () => void = null;
 
     protected static readonly snapshotAddIns = {
         deltaID: types.String("Snapshot.deltaID"),
@@ -68,6 +71,36 @@ export default class CVSnapshots extends CTweenMachine
         this.initializeTargetFeatures();
 
         this.graph.components.on(CLight, this.onLightComponentEvent, this);
+        this._unsubscribe = this.store?.subscribe(this.onStoreChange.bind(this));
+    }
+
+    dispose()
+    {
+        this._unsubscribe?.();
+        super.dispose();
+    }
+
+    protected get store(): RecordStore | undefined {
+        return (this.graph.parent as any)?.store;
+    }
+
+    setState(state: ITweenState)
+    {
+        const id = super.setState(state);
+        this.write([ id ]);
+        return id;
+    }
+
+    deleteState(id: string)
+    {
+        super.deleteState(id);
+        this.write([ id ]);
+    }
+
+    /** Writes the features and targets, and every state as its values follow them: once features change, or as loaded. */
+    commitTargets(origin?: string)
+    {
+        this.write(null, origin);
     }
 
     update(context): boolean
@@ -78,7 +111,11 @@ export default class CVSnapshots extends CTweenMachine
             this.activateStateChange();
         }
 
+        // a state edited through the inputs, or deleted
+        const ins = this.ins, id = ins.id.value;
+        const edited = ins.curve.changed || ins.duration.changed || ins.threshold.changed || ins.store.changed || ins.delete.changed;
         super.update(context);
+        edited && this.write([ id ]);
         return true;
     }
 
@@ -298,6 +335,7 @@ export default class CVSnapshots extends CTweenMachine
             this.updateComponentTarget(light.transform, false);
             this.updateComponentTarget(light, false);
         }
+        this.commitTargets();
     }
 
     protected updateComponentTarget(component: Component, include: boolean)
@@ -416,60 +454,144 @@ export default class CVSnapshots extends CTweenMachine
         return ids;
     }
 
+    /** The saved snapshots, from the store: what tours show and state changes play leave them as they are. */
     toData(pathMap: Map<Component, string>): ISnapshots | null
     {
-        const features = this.targetFeatures;
-        const usedIds = this.getUsedStateIds();
-
-        const data: ISnapshots = {
-            features: Object.keys(features).filter(key => features[key]),
-
-            targets: this.targets.map(target => {
-                const component = target.property.group.linkable as Component;
-                const key = target.property.key;
-                const componentPath = pathMap.get(component);
-                if (!componentPath) {
-                    //Array.from(pathMap).forEach(entry => console.log(entry[1], entry[0].displayName));
-                    throw new Error(`snapshot path not registered for component '${component.displayName}'`);
-                }
-                return componentPath + "/" + key;
-            }),
-            // only the states tour steps, annotation views and state changes use: not those left behind, nor the scene kept during a tour
-            states: Object.keys(this.states).filter(key => usedIds.has(key)).map(key => {
-                const state = this.states[key];
-                const data: any = { id: state.id, values: state.values };
-                if (state.curve !== EEasingCurve.EaseQuad) {
-                    data.curve = EEasingCurve[state.curve];
-                }
-                if (state.duration !== 2) {
-                    data.duration = state.duration;
-                }
-                if (state.threshold !== 0.5) {
-                    data.threshold = state.threshold;
-                }
-                if ("paths" in state) {
-                    const delta = state as IDeltaState;
-                    if(delta.paths.length > 0) {
-                        data.paths = delta.paths.map(path => {
-                            const parts = path.split('/');
-                            const component = this.getComponentById(parts[0]);
-                            const compPath = pathMap.get(component);
-                            if (!compPath) {
-                                throw new Error(`snapshot path not registered for state change '${component.displayName}'`);
-                            }
-                            return compPath + "/" + parts[1];
-                        });
-                        data.title = delta.title;
-                    }
-                }
-                return data;
-            }),
-        };
-
-        if (data.targets.length > 0 && data.states.length > 0) {
-            return data;
+        const store = this.store;
+        if (!store?.has(recordId)) {
+            return null;
         }
+        const { features, targets } = store.record(recordId) as { features: string[], targets: string[] };
+        const path = (target: string) => {
+            const index = target.lastIndexOf("/");
+            const component = this.getComponentById(target.slice(0, index));
+            const componentPath = pathMap.get(component);
+            if (!componentPath) {
+                throw new Error(`snapshot path not registered for component '${component?.displayName || target}'`);
+            }
+            return componentPath + "/" + target.slice(index + 1);
+        };
+        // only the states tour steps, annotation views and state changes use: not those left behind
+        const usedIds = this.getUsedStateIds();
+        const states = store.children(recordId).map(stateId).filter(id => usedIds.has(id)).map(id => {
+            const fields = store.record(stateRecordId(id)) as any;
+            const keys: string[] = fields.paths || targets;
+            const data: any = { id, values: keys.map(key => fields.values[key] ?? null) };
+            fields.curve !== EEasingCurve[EEasingCurve.EaseQuad] && (data.curve = fields.curve);
+            fields.duration !== 2 && (data.duration = fields.duration);
+            fields.threshold !== 0.5 && (data.threshold = fields.threshold);
+            if (fields.paths?.length) {
+                data.paths = fields.paths.map(path);
+                data.title = fields.title;
+            }
+            return data;
+        });
 
-        return null;
+        return targets.length && states.length ? { features, targets: targets.map(path), states } : null;
+    }
+
+    /** Writes what changed: the given states, or the targets and every state. Not while a state change plays. */
+    protected write(ids: string[] | null, origin?: string)
+    {
+        const store = this.store;
+        // nothing is written before loading imports the record
+        if (!store || this._reading || this._deltaTargetCache || (!store.has(recordId) && origin !== "import")) {
+            return;
+        }
+        const ops: Op[] = [];
+        if (!ids) {
+            const features = this.targetFeatures;
+            diff(store, ops, recordId, undefined, {
+                features: Object.keys(features).filter(key => features[key]),
+                targets: this.targets.map(targetKey),
+            });
+            ids = [ ...Object.keys(this.states), ...store.children(recordId).map(stateId) ];
+        }
+        // the scene's state, kept during a tour, is the tour's
+        new Set(ids).forEach(id => id !== CVTours.sceneSnapshotId &&
+            diff(store, ops, stateRecordId(id), recordId, this.states[id] ? this.stateFields(this.states[id]) : null));
+        ops.length && store.apply(ops, origin);
+    }
+
+    /** A state's fields, its values by target: what it saves doesn't depend on the order of the targets. */
+    protected stateFields(state: ITweenState): Fields
+    {
+        const paths = (state as IDeltaState).paths;
+        const values = {};
+        (paths || this.targets.map(targetKey)).forEach((key, index) => values[key] = state.values[index] ?? null);
+        const fields = { curve: EEasingCurve[state.curve], duration: state.duration, threshold: state.threshold, values };
+        return JSON.parse(JSON.stringify(paths ? { ...fields, paths, title: (state as IDeltaState).title } : fields));
+    }
+
+    /** Shows what undo and other peers change: targets, then the states that follow them. */
+    protected onStoreChange(changes: IChange[], origin: string)
+    {
+        const store = this.store;
+        const ids = new Set(changes.map(change => change.id).filter(id => id === recordId || id.startsWith(statePrefix)));
+        if (origin === "local" || origin === "import" || !ids.size) {
+            return;
+        }
+        this._reading = true;
+        try {
+            if (ids.has(recordId)) {
+                const { features, targets } = store.record(recordId) as { features: string[], targets: string[] };
+                Object.keys(this.targetFeatures).forEach(key => this.targetFeatures[key] = features.includes(key));
+                this.targets.slice().forEach(target => this.removeTargetProperty(target.property));
+                targets.forEach(target => {
+                    const index = target.lastIndexOf("/");
+                    const property = this.getProperty(target.slice(0, index), target.slice(index + 1));
+                    property && this.addTargetProperty(property);
+                });
+                store.children(recordId).forEach(id => ids.add(id));
+            }
+            ids.forEach(record => {
+                if (record.startsWith(statePrefix)) {
+                    const id = stateId(record);
+                    store.has(record) ? super.setState(this.stateFrom(id, store.record(record))) : super.deleteState(id);
+                }
+            });
+            this.deltaStates = store.children(recordId).map(id => this.states[stateId(id)]).filter(state => state && "paths" in state) as IDeltaState[];
+        }
+        finally {
+            this._reading = false;
+        }
+        this.outs.update.set();
+    }
+
+    protected stateFrom(id: string, fields: any): ITweenState
+    {
+        const paths: string[] = fields.paths;
+        const keys = paths || this.targets.map(targetKey);
+        const state: any = {
+            id,
+            curve: EEasingCurve[fields.curve as string],
+            duration: fields.duration,
+            threshold: fields.threshold,
+            values: keys.map((key, index) => key in fields.values ? JSON.parse(JSON.stringify(fields.values[key])) : this.targets[index].property.cloneValue()),
+        };
+        return paths ? { ...state, paths: paths.slice(), title: fields.title } : state;
+    }
+}
+
+const recordId = "setup/snapshots";
+const statePrefix = "snapshot/";
+const stateRecordId = (id: string) => statePrefix + id;
+const stateId = (recordId: string) => recordId.slice(statePrefix.length);
+const targetKey = (target: ITargetEntry) => target.property.group.linkable.id + "/" + target.property.key;
+
+/** Adds the ops that make a record hold the given fields, or delete it. */
+function diff(store: RecordStore, ops: Op[], id: string, parent: string, fields: Fields | null)
+{
+    if (!fields) {
+        store.has(id) && ops.push({ op: "delete", id });
+    }
+    else if (!store.has(id)) {
+        ops.push({ op: "create", id, type: parent ? "snapshot" : "snapshots", parent, fields });
+    }
+    else {
+        const saved = store.record(id);
+        new Set([ ...Object.keys(fields), ...Object.keys(saved) ]).forEach(field => {
+            JSON.stringify(fields[field] ?? null) !== JSON.stringify(saved[field] ?? null) && ops.push({ op: "set", id, field, value: fields[field] ?? null });
+        });
     }
 }

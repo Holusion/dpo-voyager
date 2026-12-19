@@ -158,6 +158,7 @@ export default class ToursTaskView extends TaskView<CVToursTask>
     protected onFeatureMenuConfirm()
     {
         this.snapshots.updateTargets();
+        this.snapshots.commitTargets();
 
         this.featureConfigMode = false;
         this.requestUpdate();
