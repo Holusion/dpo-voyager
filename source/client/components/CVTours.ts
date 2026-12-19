@@ -19,8 +19,12 @@ import Component, { types } from "@ff/graph/Component";
 import { ITweenState } from "@ff/graph/components/CTweenMachine";
 import { IPulseContext } from "@ff/graph/components/CPulse";
 
+import Document from "@ff/core/Document";
+import { Dictionary } from "@ff/core/types";
+
 import { ITour, ITours, ITourStep } from "client/schema/setup";
 import { ELanguageType, DEFAULT_LANGUAGE } from "client/schema/common";
+import RecordStore, { Fields, IChange, Value } from "client/store/RecordStore";
 
 import CVSnapshots, { EEasingCurve } from "./CVSnapshots";
 import CVAnalytics from "./CVAnalytics";
@@ -33,6 +37,8 @@ export default class CVTours extends Component
 {
     static readonly typeName: string = "CVTours";
     static readonly sceneSnapshotId = "scene-default";
+    /** The parent of the tour records in the store. */
+    static readonly recordId = "setup/tours";
 
     protected static readonly ins = {
         enabled: types.Boolean("Tours.Enabled"),
@@ -59,7 +65,9 @@ export default class CVTours extends Component
     ins = this.addInputs(CVTours.ins);
     outs = this.addOutputs(CVTours.outs);
 
+    /** Read from the store, which holds tours (under `setup/tours`) and their steps, in order. */
     private _tours: ITour[] = [];
+    private _unsubscribe: () => void = null;
     private _stepRequest: { tourIndex: number; stepIndex: number; interpolate: boolean } = null;
     private _restoreSceneOnDisable = true;
 
@@ -73,6 +81,9 @@ export default class CVTours extends Component
         return this.getGraphComponent(CVSetup);
     }
 
+    get store(): RecordStore {
+        return this.setup.store;
+    }
     get snapshots() {
         return this.getComponent(CVSnapshots);
     }
@@ -137,8 +148,7 @@ export default class CVTours extends Component
         return tour.titles[ELanguageType[this.language.outs.activeLanguage.value]] || "Missing content";
     }
     set title(inTitle: string) {
-        const tour = this.activeTour;
-        tour.titles[ELanguageType[this.language.outs.activeLanguage.value]] = inTitle; 
+        this.setLocalized(this.activeTour, "titles", inTitle);
     }
     get lead() {
         const tour = this.activeTour;
@@ -150,8 +160,7 @@ export default class CVTours extends Component
         return tour.leads[ELanguageType[this.language.outs.activeLanguage.value]] || "";
     }
     set lead(inLead: string) {
-        const tour = this.activeTour;
-        tour.leads[ELanguageType[this.language.outs.activeLanguage.value]] = inLead;
+        this.setLocalized(this.activeTour, "leads", inLead);
     }
     get taglist() {
         const tour = this.activeTour;
@@ -165,8 +174,7 @@ export default class CVTours extends Component
         return tour.taglist[ELanguageType[this.language.outs.activeLanguage.value]] || [];
     }
     set taglist(inTags: string[]) {
-        const tour = this.activeTour;
-        tour.taglist[ELanguageType[this.language.outs.activeLanguage.value]] = inTags;
+        this.setLocalized(this.activeTour, "taglist", inTags);
     }
     get stepTitle() {
         const step = this.activeStep;
@@ -184,10 +192,7 @@ export default class CVTours extends Component
         }
     }
     set stepTitle(inTitle: string) {
-        const step = this.activeStep;
-        if(step) {
-            step.titles[ELanguageType[this.language.outs.activeLanguage.value]] = inTitle;
-        }
+        this.setLocalized(this.activeStep, "titles", inTitle);
     }
     get stepAltText() {
         const step = this.activeStep;
@@ -200,10 +205,7 @@ export default class CVTours extends Component
         }
     }
     set stepAltText(inText: string) {
-        const step = this.activeStep;
-        if(step) {
-            step.altTexts[ELanguageType[this.language.outs.activeLanguage.value]] = inText;
-        }
+        this.setLocalized(this.activeStep, "altTexts", inText);
     }
 
     /** Insert and select a tour, maintaining the collection's published count. */
@@ -213,12 +215,15 @@ export default class CVTours extends Component
             throw new RangeError("Tour insertion index is outside the collection.");
         }
 
-        this._tours.splice(index, 0, tour);
+        const before = this._tours[index]?.id;
+        this.store.group(() => {
+            this.createTour(tour, "local");
+            before && this.store.apply({ op: "reorder", id: tour.id, before });
+        });
         this.goToStep(index, 0);
-        this.outs.count.setValue(this._tours.length);
     }
 
-    /** Remove a tour and its snapshots, preserving selection where possible. */
+    /** Remove a tour, preserving selection where possible. Its snapshots stay, for undo: saving leaves them out. */
     removeTour(index: number)
     {
         if (!Number.isInteger(index) || index < 0 || index >= this._tours.length) {
@@ -226,8 +231,7 @@ export default class CVTours extends Component
         }
 
         const selectedIndex = this.outs.tourIndex.value;
-        const [tour] = this._tours.splice(index, 1);
-        tour.steps.forEach(step => this.snapshots.deleteState(step.id));
+        this.store.apply({ op: "delete", id: this._tours[index].id });
 
         const nextIndex = selectedIndex < 0 ? -1 : Math.min(this._tours.length - 1,
             selectedIndex > index ? selectedIndex - 1 : selectedIndex);
@@ -237,7 +241,31 @@ export default class CVTours extends Component
         else {
             this.ins.tourIndex.setValue(-1);
         }
-        this.outs.count.setValue(this._tours.length);
+    }
+
+    /** Moves a tour (or, given a tour, one of its steps) to an index, as one undo step. */
+    move(item: ITour | ITourStep, index: number)
+    {
+        const siblings: { id?: string }[] = "steps" in item ? this._tours : this._tours.find(tour => tour.steps.includes(item)).steps;
+        const rest = siblings.filter(sibling => sibling !== item);
+        this.store.apply({ op: "reorder", id: item.id, before: rest[index]?.id });
+    }
+
+    /** Adds a step to a tour, at an index: the step shows the snapshot of the same id. */
+    insertStep(tour: ITour, step: ITourStep, index = tour.steps.length)
+    {
+        const before = tour.steps[index]?.id;
+        this.store.group(() => {
+            this.store.apply({ op: "create", id: step.id, type: "tourstep", parent: tour.id,
+                fields: { titles: step.titles || {}, altTexts: step.altTexts || {} } });
+            before && this.store.apply({ op: "reorder", id: step.id, before });
+        });
+    }
+
+    /** Removes a step. Its snapshot stays, for undo: saving leaves it out. */
+    removeStep(step: ITourStep)
+    {
+        this.store.apply({ op: "delete", id: step.id });
     }
 
     /** Request a step without publishing an intermediate navigation state. */
@@ -260,6 +288,7 @@ export default class CVTours extends Component
 
     dispose()
     {
+        this._unsubscribe?.();
         this.language.outs.activeLanguage.off("value", this.update, this);
         super.dispose();
     }
@@ -400,41 +429,28 @@ export default class CVTours extends Component
         return true;
     }
 
+    /** Loads tours into the store, replacing those there. */
     fromData(data: ITours)
     {
-        this._tours = data.map(tour => ({
-            id: tour.id,
-            title: tour.title,
-            titles: tour.titles || {},
-            steps: tour.steps.map(step => ({
-                title: step.title,
-                titles: step.titles || {},
-                altTexts: step.altTexts || {},
-                id: step.id,
-            })),
-            lead: tour.lead || "",
-            leads: tour.leads || {},
-            tags: tour.tags || [],
-            taglist: tour.taglist || {}
-        }));
+        const store = this.store;
+        this._unsubscribe?.();
+        this._unsubscribe = store.subscribe(this.onStoreChange.bind(this));
+
+        store.group(() => {
+            this._tours.filter(tour => store.has(tour.id)).forEach(tour => store.apply({ op: "delete", id: tour.id }, "import"));
+            data.forEach(tour => this.createTour({ ...tour, id: tour.id || Document.generateId() }, "import"));
+        });
+        this.refresh();
 
         // update langauges used in tours
         this._tours.forEach( tour => {
             Object.keys(tour.titles).forEach( key => {
                 this.language.addLanguage(ELanguageType[key]);
             });
-
-            // TODO: Delete when single string properties are phased out
-            tour.steps.forEach( step => {
-                if(Object.keys(step.titles).length == 0) {
-                    step.titles[DEFAULT_LANGUAGE] = step.title || null;
-                }
-            });
         });
 
         this.outs.ending.setValue(false);
         this.ins.tourIndex.setValue(-1);
-        this.outs.count.setValue(this._tours.length);
     }
 
     toData(): ITours | null
@@ -442,49 +458,78 @@ export default class CVTours extends Component
         if (this._tours.length === 0) {
             return null;
         }
+        const store = this.store;
+        const nonEmpty = (id: string, field: string) => {
+            const value = store.get(id, field);
+            return value && Object.keys(value).length ? { [field]: value } : {};
+        };
 
-        return  this._tours.map(tour => {
-            const data: Partial<ITour> = {
-                id: tour.id,
-                steps: tour.steps.map(step => {
-                    const tourstep: Partial<ITourStep> = {};
-                    tourstep.id = step.id;
-                    if (Object.keys(step.titles).length > 0) {
-                        tourstep.titles = step.titles;
-                    }
-                    else if (step.title) {
-                        tourstep.title = step.title;
-                    }
-
-                    if (Object.keys(step.altTexts).length > 0) {
-                        tourstep.altTexts = step.altTexts;
-                    }
-
-                    return tourstep as ITourStep;
-                }),
-            };
-
-            if (Object.keys(tour.titles).length > 0) {
-                data.titles = tour.titles;
-            }
-            else if (tour.title) {
-                data.title = tour.title;
-            }
-            if (Object.keys(tour.leads).length > 0) {
-                data.leads = tour.leads;
-            }
-            else if (tour.lead) {
-                data.lead = tour.lead;
-            }
-            if (Object.keys(tour.taglist).length > 0) {
-                data.taglist = tour.taglist;
-            }
-            else if (tour.tags.length > 0) {
-                data.tags = tour.tags;
-            }
-
-            return data as ITour;
-        });
+        return this._tours.map(tour => ({
+            id: tour.id,
+            steps: tour.steps.map(step => ({ id: step.id, ...nonEmpty(step.id, "titles"), ...nonEmpty(step.id, "altTexts") })),
+            ...nonEmpty(tour.id, "titles"),
+            ...nonEmpty(tour.id, "leads"),
+            ...nonEmpty(tour.id, "taglist"),
+        }) as ITour);
     }
 
+    /**
+     * Creates a tour and its steps in the store. Single-language fields are moved into their
+     * dictionaries now, as the getters would on first read: reading must never be an edit.
+     */
+    protected createTour(tour: ITour, origin: string)
+    {
+        const store = this.store;
+        const localized = (dictionary: Dictionary<any>, single: any, fallback = !!single) =>
+            dictionary && Object.keys(dictionary).length ? dictionary : (fallback ? { [DEFAULT_LANGUAGE]: single } : {});
+
+        store.apply({ op: "create", id: tour.id, type: "tour", parent: CVTours.recordId, fields: {
+            titles: localized(tour.titles, tour.title),
+            leads: localized(tour.leads, tour.lead),
+            taglist: localized(tour.taglist, tour.tags, !!tour.tags?.length),
+        }}, origin);
+        tour.steps.forEach(step => store.apply({ op: "create", id: step.id, type: "tourstep", parent: tour.id, fields: {
+            titles: localized(step.titles, step.title || null, true),
+            altTexts: step.altTexts || {},
+        }}, origin));
+    }
+
+    /** Writes the active language's entry of a tour's or step's dictionary. */
+    protected setLocalized(item: ITour | ITourStep, field: string, value: Value)
+    {
+        const dictionary = this.store.get(item?.id, field) as Fields;
+        const language = ELanguageType[this.language.outs.activeLanguage.value];
+        if (item && JSON.stringify(dictionary?.[language]) !== JSON.stringify(value)) {
+            this.store.apply({ op: "set", id: item.id, field, value: { ...dictionary, [language]: value } });
+        }
+    }
+
+    /** Reads the tours from the store: copies, so the getters' in-place fallbacks never reach it. */
+    protected refresh()
+    {
+        const store = this.store;
+        const copy = (id: string) => JSON.parse(JSON.stringify(store.record(id)));
+        const ofType = (parent: string, type: string) => store.children(parent).filter(id => store.get(id, "type") === type);
+
+        this._tours = ofType(CVTours.recordId, "tour").map(id => {
+            const { titles, leads, taglist } = copy(id);
+            const steps = ofType(id, "tourstep").map(stepId => {
+                const { titles, altTexts } = copy(stepId);
+                return { id: stepId, title: "", titles, altTexts };
+            });
+            return { id, title: "", titles, lead: "", leads, tags: [], taglist, steps };
+        });
+        this.outs.count.setValue(this._tours.length);
+    }
+
+    protected onStoreChange(changes: IChange[])
+    {
+        const store = this.store;
+        const known = new Set(this._tours.flatMap(tour => [ tour.id, ...tour.steps.map(step => step.id) ]));
+        const type = (id: string) => store.get(id, "type");
+        if (changes.some(change => known.has(change.id) || type(change.id) === "tour" || type(change.id) === "tourstep")) {
+            this.refresh();
+            this.ins.tourIndex.set(); // shows the tour's fields again
+        }
+    }
 }

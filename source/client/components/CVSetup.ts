@@ -167,6 +167,11 @@ export default class CVSetup extends Component
             pathMap.set(`scenes/${sceneIndex}/setup/${name}`, this[name]);
 
             const featureData = setupData[name];
+            if (name === "tours") {
+                // tours live in the store: a document without any replaces those there
+                this.tours.fromData(featureData || []);
+                continue;
+            }
             if (setupFields[name]) {
                 this.store.apply({ op: "create", id: setupRecordId(name), type: name, fields: featureData || {} }, "import");
                 delete this._savedSetupData[name];

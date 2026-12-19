@@ -109,13 +109,12 @@ export default class CVToursTask extends CVTask
                     threshold: 0.5,
                 });
 
-                stepList.splice(stepIndex + 1, 0, {
+                tours.insertStep(tour, {
                     title: "",
-                    titles: {},
+                    titles: { [ELanguageType[languageManager.ins.primarySceneLanguage.value]]: languageManager.getSceneSetupLocalizedString("New Step #") + _nextStepIndex++ },
                     altTexts: {},
                     id
-                });
-                stepList[stepIndex + 1].titles[ELanguageType[languageManager.ins.primarySceneLanguage.value]] = languageManager.getSceneSetupLocalizedString("New Step #") + _nextStepIndex++;
+                }, stepIndex + 1);
 
                 tours.ins.stepIndex.setValue(stepIndex + 1);
                 return true;
@@ -123,8 +122,10 @@ export default class CVToursTask extends CVTask
 
             if (step) {
                 if (ins.stepTitle.changed || ins.stepCurve.changed || ins.stepAltText.changed) {
-                    tours.stepTitle = ins.stepTitle.value;
-                    tours.stepAltText = ins.stepAltText.value;
+                    tours.store.group(() => {
+                        tours.stepTitle = ins.stepTitle.value;
+                        tours.stepAltText = ins.stepAltText.value;
+                    });
                     machine.ins.curve.setValue(ins.stepCurve.value);
                     tours.ins.stepIndex.setValue(stepIndex);
                     return true;
@@ -141,20 +142,18 @@ export default class CVToursTask extends CVTask
                     return true;
                 }
                 if (ins.deleteStep.changed) {
-                    stepList.splice(stepIndex, 1);
-                    machine.ins.delete.set();
+                    // its snapshot stays, so undo brings the step back as it was
+                    tours.removeStep(step);
                     tours.ins.stepIndex.setValue(stepIndex);
                     return true;
                 }
                 if (stepIndex > 0 && ins.moveStepUp.changed) {
-                    stepList[stepIndex] = stepList[stepIndex - 1];
-                    stepList[stepIndex - 1] = step;
+                    tours.move(step, stepIndex - 1);
                     tours.ins.stepIndex.setValue(stepIndex - 1);
                     return true;
                 }
                 if (stepIndex < stepList.length - 1 && ins.moveStepDown.changed) {
-                    stepList[stepIndex] = stepList[stepIndex + 1];
-                    stepList[stepIndex + 1] = step;
+                    tours.move(step, stepIndex + 1);
                     tours.ins.stepIndex.setValue(stepIndex + 1);
                     return true;
                 }
@@ -162,15 +161,17 @@ export default class CVToursTask extends CVTask
 
             // tour actions
             if (ins.tourTitle.changed || ins.tourLead.changed || ins.tourTags.changed) {
-                if (ins.tourTitle.changed) {
-                    tours.title = ins.tourTitle.value;
-                }
-                if (ins.tourLead.changed) {
-                    tours.lead = ins.tourLead.value;
-                }
-                if (ins.tourTags.changed) {
-                    tours.taglist = ins.tourTags.value.split(",").map(tag => tag.trim()).filter(tag => !!tag);
-                }
+                tours.store.group(() => {
+                    if (ins.tourTitle.changed) {
+                        tours.title = ins.tourTitle.value;
+                    }
+                    if (ins.tourLead.changed) {
+                        tours.lead = ins.tourLead.value;
+                    }
+                    if (ins.tourTags.changed) {
+                        tours.taglist = ins.tourTags.value.split(",").map(tag => tag.trim()).filter(tag => !!tag);
+                    }
+                });
                 tours.ins.tourIndex.set();
                 return true;
             }
@@ -179,14 +180,12 @@ export default class CVToursTask extends CVTask
                 return true;
             }
             if (tourIndex > 0 && ins.moveTourUp.changed) {
-                tourList[tourIndex] = tourList[tourIndex - 1];
-                tourList[tourIndex - 1] = tour;
+                tours.move(tour, tourIndex - 1);
                 tours.ins.tourIndex.setValue(tourIndex - 1);
                 return true;
             }
             if (tourIndex < tourList.length - 1 && ins.moveTourDown.changed) {
-                tourList[tourIndex] = tourList[tourIndex + 1];
-                tourList[tourIndex + 1] = tour;
+                tours.move(tour, tourIndex + 1);
                 tours.ins.tourIndex.setValue(tourIndex + 1);
                 return true;
             }
