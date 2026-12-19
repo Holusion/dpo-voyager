@@ -202,6 +202,19 @@ describe("RecordStore", function() {
             expect(store.get("note", "title")).to.equal("A");
         });
 
+        it("amends the last step with edits that follow from it", function() {
+            const store = new RecordStore("a");
+            store.apply({ op: "create", id: "model", type: "model", fields: { x: 0 } }, "import");
+            store.apply({ op: "create", id: "note", type: "annotation", fields: { x: 1 } }, "import");
+            store.apply({ op: "set", id: "model", field: "x", value: 5 });
+            store.amend(() => store.apply({ op: "set", id: "note", field: "x", value: 6 }));
+
+            store.undo();
+            expect(store.get("model", "x")).to.equal(0);
+            expect(store.get("note", "x")).to.equal(1);
+            expect(store.canUndo).to.equal(false);
+        });
+
         it("doesn't track imported or remote writes", function() {
             const a = new RecordStore("a"), b = new RecordStore("b");
             a.apply({ op: "create", id: "floor", type: "floor" }, "import");

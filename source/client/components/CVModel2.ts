@@ -24,9 +24,11 @@ import CObject3D from "@ff/scene/components/CObject3D";
 
 import * as helpers from "@ff/three/helpers";
 
-import { IDocument, INode } from "client/schema/document";
+import { Fields } from "client/store/RecordStore";
+import { FieldMap, readFields, writeFields } from "client/store/setupFields";
+import DocumentRecord from "client/store/DocumentRecord";
 import { EShaderMode } from "client/schema/setup";
-import { EDerivativeQuality, EDerivativeUsage, EUnitType, IModel, ESideType, TSideType, EAssetType, EMapType, IPBRMaterialSettings } from "client/schema/model";
+import { EDerivativeQuality, EDerivativeUsage, EUnitType, IModel, ESideType, EAssetType, EMapType, IPBRMaterialSettings } from "client/schema/model";
 
 import unitScaleFactor from "../utils/unitScaleFactor";
 import Derivative from "../models/Derivative";
@@ -96,7 +98,6 @@ export default class CVModel2 extends CObject3D
 
     static readonly text: string = "Model";
     static readonly icon: string = "cube";
-    private _savedDocumentData: IModel | null = null;
 
     static readonly rotationOrder = "ZYX";
 
@@ -245,10 +246,6 @@ export default class CVModel2 extends CObject3D
      */
     get isSettled(): boolean {
         return !!this._activeDerivative || this._failed || !this.ins.autoLoad.value;
-    }
-
-    get hasRestoreState() : boolean {
-        return this._savedDocumentData !== null;
     }
 
     protected get assetManager() {
@@ -498,18 +495,66 @@ export default class CVModel2 extends CObject3D
         ins.rotation.set();
     }
 
-    fromDocument(document: IDocument, node: INode): number
+    /** The model's fields in the document, and the inputs they set. Rotation and material convert. */
+    static readonly fields: FieldMap = {
+        units: [ "localUnits", "cm" ],
+        visible: [ "visible?" ],
+        tags: [ "tags?" ],
+        renderOrder: [ "renderOrder?" ],
+        castShadow: [ "castShadow?" ],
+        receiveShadow: [ "receiveShadow?" ],
+        shadowSide: [ "shadowSide?", "Default" ],
+        slicerEnabled: [ "slicerEnabled?" ],
+        overlayMap: [ "overlayMap?" ],
+        translation: [ "position?" ],
+    };
+    static readonly materialFields: FieldMap = {
+        color: [ "color" ],
+        opacity: [ "opacity" ],
+        hiddenOpacity: [ "hiddenOpacity" ],
+        roughness: [ "roughness" ],
+        metalness: [ "metalness" ],
+        occlusion: [ "occlusion" ],
+        doubleSided: [ "doubleSided" ],
+    };
+
+    fromRecord(data: Fields)
     {
-        
-        if (!isFinite(node.model)) {
-            throw new Error("model property missing in node");
+        const ins = this.ins;
+        readFields(this, (this.constructor as typeof CVModel2).fields, data);
+        this._prevPosition.fromArray(ins.position.value);
+
+        ins.rotation.reset();
+        if (data.rotation) {
+            _quat.fromArray(data.rotation as number[]);
+            helpers.quaternionToDegrees(_quat, CVModel2.rotationOrder, ins.rotation.value);
+            ins.rotation.set();
         }
-        this.ins.name.setValue(node.name);
-        this._savedDocumentData = JSON.parse(JSON.stringify(document.models[node.model]));
+        // what the record says is where the annotations are: they move with edits, not with undo
+        this._prevRotation.fromArray(ins.rotation.value);
+        this.readMaterial(data.material as Fields);
 
-        this.fromSavedDocumentState(true);
+        // emit tag update event
+        this.emit<ITagUpdateEvent>({ type: "tag-update" });
+    }
 
-        const data = document.models[node.model];
+    toRecord(): Fields
+    {
+        const data = writeFields(this, (this.constructor as typeof CVModel2).fields);
+        const rotation = this.ins.rotation.value;
+        if (rotation.some(angle => angle !== 0)) {
+            data.rotation = helpers.degreesToQuaternion(rotation, CVModel2.rotationOrder, _quat).toArray();
+        }
+        const material = this.writeMaterial();
+        if (material) {
+            data.material = material;
+        }
+        return data;
+    }
+
+    /** Loads what the document has besides fields: the bounding box, and the derivatives to load. */
+    loadAssets(data: IModel)
+    {
         if (data.boundingBox) {
             const boundingBox = this._localBoundingBox;
             boundingBox.min.fromArray(data.boundingBox.min);
@@ -531,149 +576,30 @@ export default class CVModel2 extends CObject3D
 
         // trigger automatic loading of derivatives if active
         this.ins.autoLoad.set();
-
-        return node.model;
     }
 
-
-    fromSavedDocumentState(triggerAutozoom = false){
-
-        const { ins, outs } = this;
-        const data = this._savedDocumentData;
-
-        if (data === null) {
-            throw new Error("No saved document state");
-        }
-        const units = EUnitType[data.units || "cm"];
-        ins.localUnits.setValue(isFinite(units) ? units : EUnitType.cm);
-
-        ins.visible.setValue(data.visible !== undefined ? data.visible : true);
-        ins.tags.setValue(data.tags || "");
-        ins.renderOrder.setValue(data.renderOrder !== undefined ? data.renderOrder : 0);
-
-
-        ins.castShadow.setValue(data.castShadow ?? true);
-        ins.receiveShadow.setValue(data.receiveShadow ?? false);
-        const side = ESideType[data.shadowSide || "Default"];
-        ins.shadowSide.setValue(isFinite(side) ? side : ESideType.Default);
-
-        ins.position.reset();
-        ins.rotation.reset();
-
-        if (data.translation) {
-            ins.position.copyValue(data.translation);
-            this._prevPosition.fromArray(data.translation);
-        }
-
-        if (data.rotation) {
-            _quat.fromArray(data.rotation);
-            helpers.quaternionToDegrees(_quat, CVModel2.rotationOrder, ins.rotation.value);
-            this._prevRotation.fromArray(ins.rotation.value);
-            ins.rotation.set();
-        }
-
-        if (data.material) {
-            const material = data.material; 
-            ins.copyValues({
-                override: true,
-                color: material.color || ins.color.schema.preset,
-                opacity: material.opacity !== undefined ? material.opacity : ins.opacity.schema.preset,
-                hiddenOpacity: material.hiddenOpacity !== undefined ? material.hiddenOpacity : ins.hiddenOpacity.schema.preset,
-                roughness: material.roughness !== undefined ? material.roughness : ins.roughness.schema.preset,
-                metalness: material.metalness !== undefined ? material.metalness : ins.metalness.schema.preset,
-                occlusion: material.occlusion !== undefined ? material.occlusion : ins.occlusion.schema.preset,
-                doubleSided: material.doubleSided !== undefined ? material.doubleSided : ins.doubleSided.schema.preset
-            });
-        }
-
-        ins.slicerEnabled.setValue(typeof data.slicerEnabled != "boolean" || data.slicerEnabled);
-
-        if (data.overlayMap) {
-            ins.overlayMap.setValue(data.overlayMap);
-        }
-
-        if (data.annotations) {
-            this.getComponent(CVAnnotationView).fromData(data.annotations);
-        }
-
-        // emit tag update event
-        this.emit<ITagUpdateEvent>({ type: "tag-update" });
-    }
-
-    toDocument(document: IDocument, node: INode): number
+    /** What the document has besides fields, as loaded or derived since: the bounding box and the derivatives. */
+    get assetData(): Partial<IModel>
     {
-        const data = {
-            units: EUnitType[this.ins.localUnits.getValidatedValue()]
-        } as IModel;
-
-        const ins = this.ins;
-
-        if (!ins.visible.value) {
-            data.visible = false;
-        }
-        if (ins.tags.value) {
-            data.tags = ins.tags.value;
-        }
-        if (ins.renderOrder.value !== 0) {
-            data.renderOrder = ins.renderOrder.value;
-        }
-        if(ins.castShadow.value !== true){
-            data.castShadow = ins.castShadow.value;
-        }
-        if(ins.receiveShadow.value !== false){
-            data.receiveShadow = ins.receiveShadow.value;
-        }
-        if(ins.shadowSide.value != ESideType.Default) {
-            data.shadowSide = ESideType[this.ins.shadowSide.getValidatedValue()] as TSideType;
-        }
-
-        const position = ins.position.value;
-        if (position[0] !== 0 || position[1] !== 0 || position[2] !== 0) {
-            data.translation = ins.position.value;
-        }
-
-        const rotation = ins.rotation.value;
-        if (rotation[0] !== 0 || rotation[1] !== 0 || rotation[2] !== 0) {
-            helpers.degreesToQuaternion(rotation, CVModel2.rotationOrder, _quat);
-            data.rotation = _quat.toArray();
-        }
-
-        if (ins.override.value) {
-            data.material = {
-                color: ins.color.value,
-                opacity: ins.opacity.value,
-                hiddenOpacity: ins.hiddenOpacity.value,
-                roughness: ins.roughness.value,
-                metalness: ins.metalness.value,
-                occlusion: ins.occlusion.value,
-                doubleSided: ins.doubleSided.value
-            };
-        }
-
-        if (!ins.slicerEnabled.value){ 
-            data.slicerEnabled = false;
-        }
-
-        if (ins.overlayMap.value !== 0) {
-            data.overlayMap = ins.overlayMap.value;
-        }
-
-        data.boundingBox = {
-            min: this._localBoundingBox.min.toArray() as LocalVector3,
-            max: this._localBoundingBox.max.toArray() as LocalVector3
+        return {
+            boundingBox: {
+                min: this._localBoundingBox.min.toArray() as LocalVector3,
+                max: this._localBoundingBox.max.toArray() as LocalVector3
+            },
+            derivatives: this.derivatives.toJSON(),
         };
+    }
 
-        data.derivatives = this.derivatives.toJSON();
+    /** A model has a material when it overrides its own. */
+    protected readMaterial(material: Fields | undefined)
+    {
+        this.ins.override.setValue(!!material);
+        material && readFields(this, CVModel2.materialFields, material);
+    }
 
-        const annotations = this.getComponent(CVAnnotationView).toData();
-        if (annotations && annotations.length > 0) {
-            data.annotations = annotations;
-        }
-
-        document.models = document.models || [];
-        const modelIndex = document.models.length;
-        document.models.push(data);
-        return modelIndex;
+    protected writeMaterial(): Fields | null
+    {
+        return this.ins.override.value ? writeFields(this, CVModel2.materialFields) : null;
     }
 
     protected updateShader()
@@ -883,24 +809,28 @@ export default class CVModel2 extends CObject3D
         _vec3b.setScalar(1);
         _mat4.compose(_vec3a.fromArray(ins.position.value), _quat, _vec3b);
 
-        const annotations = this.getComponent(CVAnnotationView);
-        annotations.getAnnotations().forEach(anno => {
-            _vec3a.fromArray(anno.data.position);
-            _vec3a.sub(this._prevPosition);
-            _vec3a.applyQuaternion(_quat1);
-            _vec3a.applyMatrix4(_mat4);
+        const store = DocumentRecord.of(this)?.store;
+        const move = () => {
+            const annotations = this.getComponent(CVAnnotationView);
+            annotations.getAnnotations().forEach(anno => {
+                _vec3a.fromArray(anno.data.position);
+                _vec3a.sub(this._prevPosition);
+                _vec3a.applyQuaternion(_quat1);
+                _vec3a.applyMatrix4(_mat4);
             
-            anno.data.position = _vec3a.toArray();
+                anno.data.position = _vec3a.toArray();
 
-            _vec3a.fromArray(anno.data.direction);
-            _vec3a.applyQuaternion(_quat1);
-            _vec3a.applyQuaternion(_quat);
+                _vec3a.fromArray(anno.data.direction);
+                _vec3a.applyQuaternion(_quat1);
+                _vec3a.applyQuaternion(_quat);
             
-            anno.data.direction = _vec3a.toArray();
+                anno.data.direction = _vec3a.toArray();
 
-            anno.update();
-            annotations.updateAnnotation(anno, true);
-        });
+                anno.update();
+                annotations.updateAnnotation(anno, true);
+            });
+        };
+        store ? store.amend(move) : move();
         this._prevPosition.copy(_vec3a.fromArray(ins.position.value));
         this._prevRotation.copy(_vec3a.fromArray(ins.rotation.value));
 

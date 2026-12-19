@@ -144,13 +144,14 @@ export function writeFields(component: Component, fields: FieldMap): Fields
     for (const path in fields) {
         const [ key, preset ] = fields[path];
         const property = input(component, key.replace("?", ""));
-        if (key.endsWith("?") && JSON.stringify(property.value) === JSON.stringify(preset ?? property.schema.preset)) {
+        const { enum: names, preset: inputPreset } = property.schema;
+        const value = names ? names[property.value] : property.cloneValue();
+        if (key.endsWith("?") && JSON.stringify(value) === JSON.stringify(preset ?? (names ? names[inputPreset] : inputPreset))) {
             continue;
         }
-        const names = path.split(".");
-        const last = names.pop();
-        const object = names.reduce((parent, name) => (parent[name] ||= {}) as Fields, data);
-        object[last] = property.schema.enum ? property.schema.enum[property.value] : property.cloneValue();
+        const parents = path.split(".");
+        const last = parents.pop();
+        parents.reduce((parent, name) => (parent[name] ||= {}) as Fields, data)[last] = value;
     }
     return data;
 }

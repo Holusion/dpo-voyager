@@ -31,6 +31,7 @@ import CVModel2 from "../components/CVModel2";
 import CVScene from "../components/CVScene";
 import { lightTypes } from "client/applications/coreTypes";
 import CVImagePlane from "client/components/CVImagePlane";
+import CVAnnotationView from "client/components/CVAnnotationView";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -97,8 +98,12 @@ export default class NVNode extends Node
         }
         if (isFinite(node.model)) {
             const isPlane = !document.models[node.model].derivatives[0].assets.some(asset => asset.type !== "Image");
-            isPlane ? this.createComponent(CVImagePlane).fromDocument(document, node) 
-                : this.createComponent(CVModel2).fromDocument(document, node);
+            const model = isPlane ? this.createComponent(CVImagePlane) : this.createComponent(CVModel2);
+            const { annotations, boundingBox, derivatives, ...fields } = document.models[node.model];
+            model.ins.name.setValue(node.name);
+            DocumentRecord.load(model, this.id, copy(fields));
+            annotations && model.getComponent(CVAnnotationView).fromData(annotations);
+            model.loadAssets(document.models[node.model]);
 
             pathMap.set(`model/${node.model}`, this.model);
             name = "Model";
@@ -176,7 +181,9 @@ export default class NVNode extends Node
         }
 
         if (this.model && components.model) {
-            node.model = this.model.toDocument(document, node);
+            const annotations = this.model.getComponent(CVAnnotationView).toData();
+            node.model = push(document, "models", { ...DocumentRecord.data(this.model), ...this.model.assetData,
+                ...(annotations?.length ? { annotations } : {}) });
             pathMap.set(this.model, `model/${node.model}`);
         }
         if (this.camera && components.camera) {

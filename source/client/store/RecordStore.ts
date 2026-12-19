@@ -212,6 +212,23 @@ export default class RecordStore
         }
     }
 
+    /** Runs edits that follow from the last one, as annotations moving with their model: they undo with it. */
+    amend(edits: () => void)
+    {
+        const last = this.openGroup ? null : this.undoStack.pop();
+        if (!last) {
+            return this.group(edits);
+        }
+        this.openGroup = last;
+        try {
+            edits();
+        }
+        finally {
+            this.openGroup = null;
+            this.undoStack.push(last);
+        }
+    }
+
     /** Forgets every record and the undo history, as when another document opens. */
     reset()
     {

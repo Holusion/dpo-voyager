@@ -61,6 +61,18 @@ describe("Document round trip", function() {
         expect(transforms(saved.nodes)).to.deep.equal(transforms(copy(data.nodes)));
     });
 
+    it("saves the models it loaded", function() {
+        const data = documentWithSetup();
+        Object.assign(data.models[0], { units: "mm", visible: false, tags: "a, b", renderOrder: 2, castShadow: false, receiveShadow: true,
+            shadowSide: "Double", slicerEnabled: false, translation: [ 1, 2, 3 ], rotation: [ 0, 0.7071068, 0, 0.7071068 ],
+            material: { color: [ 1, 0, 0 ], opacity: 0.5, hiddenOpacity: 0.1, roughness: 0.2, metalness: 0.3, occlusion: 0.4, doubleSided: true } });
+        // saving adds the bounding box, and the derivatives' MIME types
+        const { boundingBox, derivatives, ...model } = save(data).models[0];
+        const { derivatives: _, ...loaded } = copy(data.models[0]);
+
+        expect(model).to.deep.equal(loaded);
+    });
+
     it("saves what it loads, again and again", function() {
         // The first save adds what loading derived: the camera's near and far planes (autoNearFar)
         // and empty meta titles. Every save after it must change nothing.
