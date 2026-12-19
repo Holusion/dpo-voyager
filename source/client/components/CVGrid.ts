@@ -23,7 +23,6 @@ import ThreeGrid, { IGridProps } from "@ff/three/Grid";
 import { types } from "@ff/graph/Component";
 import CObject3D, { IRenderContext } from "@ff/scene/components/CObject3D";
 
-import { IGrid } from "client/schema/setup";
 import { EUnitType } from "client/schema/common";
 
 import CVScene from "./CVScene";
@@ -231,27 +230,5 @@ export default class CVGrid extends CObject3D
     {
         //this.object3D.matrix.extractRotation(_matIdentity);
         this.object3D.updateMatrix();
-    }
-
-    fromData(data: IGrid)
-    {
-        data = data || {} as IGrid;
-
-        this.ins.copyValues({
-            visible: !!data.visible,
-            color: data.color || [ 0.5, 0.7, 0.8 ],
-            opacity: data.opacity ?? this.ins.opacity.schema.preset,
-        });
-    }
-
-    toData(): IGrid
-    {
-        const ins = this.ins;
-
-        return {
-            visible: ins.visible.cloneValue(),
-            color: ins.color.cloneValue(),
-            opacity: ins.opacity.cloneValue(),
-        };
     }
 }

@@ -34,6 +34,7 @@ import CVAssetManager from "./CVAssetManager";
 import CVAnalytics from "client/components/CVAnalytics";
 import { ELanguageType } from "client/schema/common";
 import CVModel2 from "./CVModel2";
+import RecordStore from "../store/RecordStore";
 import Notification from "@ff/ui/Notification";
 
 
@@ -54,6 +55,9 @@ export default class CVDocument extends CRenderGraph
     static readonly mimeType = "application/si-dpo-3d.document+json";
     static readonly version = "1.0";
 
+
+    /** The document's persisted state, as far as it has moved there from component inputs. */
+    store = new RecordStore();
 
     protected titles: Dictionary<string> = {};
     protected intros: Dictionary<string> = {};
@@ -246,6 +250,7 @@ export default class CVDocument extends CRenderGraph
         }
 
         if (!mergeParent) {
+            this.store = new RecordStore();
             this.clearNodeTree();
             this.ins.title.setValue(null);
         }

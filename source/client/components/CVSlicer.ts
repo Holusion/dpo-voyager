@@ -19,7 +19,7 @@ import { Box3, DoubleSide, FrontSide, Material, Mesh, Plane, Side, Vector3 } fro
 
 import Component, { IComponentEvent, types } from "@ff/graph/Component";
 
-import { ISlicer, ESliceAxis, TSliceAxis } from "client/schema/setup";
+import { ESliceAxis } from "client/schema/setup";
 
 import CVScene from "./CVScene";
 import CVModel2, { IModelLoadEvent } from "./CVModel2";
@@ -166,38 +166,7 @@ export default class CVSlicer extends Component
         return true;
     }
 
-    fromData(data: ISlicer)
-    {
-        data = data || {} as ISlicer;
 
-        this.ins.setValues({
-            enabled: data.enabled ?? this.ins.enabled.schema.preset,
-            axis: ESliceAxis[data.axis] ?? this.ins.axis.schema.preset,
-            position: data.position ?? this.ins.position.schema.preset,
-            inverted: data.inverted ?? this.ins.inverted.schema.preset,
-            color: data.color ?? this.ins.color.schema.preset
-        });
-    }
-
-    toData(): ISlicer
-    {
-        const ins = this.ins;
-        if (ins.enabled.value){
-            return {
-                enabled: ins.enabled.value,
-                axis: ESliceAxis[ins.axis.getValidatedValue()] as TSliceAxis,
-                position: ins.position.value,
-                inverted: ins.inverted.value,
-                color: ins.color.value
-            }
-        }
-        else {
-            return {
-                enabled: ins.enabled.value,
-                color: ins.color.value
-            };
-        }
-    }
 
     private updateMaterial(model: CVModel2, material: Material)
     {

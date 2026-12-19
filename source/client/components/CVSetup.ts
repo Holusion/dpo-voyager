@@ -38,6 +38,8 @@ import CVLanguageManager from "./CVLanguageManager";
 import CVAudioManager from "./CVAudioManager";
 import CVDerivativesController from "./CVDerivativesController";
 import CVActionManager from "./CVActionManager";
+import RecordStore, { IChange } from "../store/RecordStore";
+import { setupFields, setupRecordId, readFields, writeFields } from "../store/setupFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -49,7 +51,10 @@ export default class CVSetup extends Component
 {
     static readonly typeName: string = "CVSetup";
 
+    /** The setup as saved, for features the document store doesn't hold yet. */
     private _savedSetupData: ISetup = {};
+    private _unsubscribe: () => void = null;
+    private _store: RecordStore = null;
 
     protected static readonly ins = {
         saveState: types.Event("Setup.SaveState"),
@@ -81,6 +86,10 @@ export default class CVSetup extends Component
     }
     get transform() {
         return this.getComponent(CTransform);
+    }
+    /** The store of the document this setup belongs to, or its own outside a document. */
+    get store(): RecordStore {
+        return (this.graph.parent as any)?.store ?? (this._store ||= new RecordStore());
     }
 
     interface: CVInterface;
@@ -116,6 +125,7 @@ export default class CVSetup extends Component
 
     dispose()
     {
+        this._unsubscribe?.();
         this._savedSetupData = null;
 
         const features = CVSetup.featureMap;
@@ -132,7 +142,8 @@ export default class CVSetup extends Component
         const ins = this.ins;
 
         if (ins.saveState.changed) {
-            this.cacheSetupState();
+            // the viewer re-caches after load: part of loading, not an edit to undo
+            this.cacheSetupState("import");
         }
         if (ins.restoreState.changed) {
             this.restoreSetupState();
@@ -149,11 +160,21 @@ export default class CVSetup extends Component
         this._savedSetupData = JSON.parse(JSON.stringify(setupData));
         const features = CVSetup.featureMap;
 
+        this._unsubscribe?.();
+        this._unsubscribe = this.store.subscribe(this.onStoreChange.bind(this));
+
         for (const name in features) {
             pathMap.set(`scenes/${sceneIndex}/setup/${name}`, this[name]);
 
             const featureData = setupData[name];
-            if (featureData) {
+            if (setupFields[name]) {
+                this.store.apply({ op: "create", id: setupRecordId(name), type: name, fields: featureData || {} }, "import");
+                delete this._savedSetupData[name];
+            }
+            if (featureData && setupFields[name]) {
+                readFields(this[name], name, featureData);
+            }
+            else if (featureData) {
                 this[name].fromData(featureData);
             }
             else {
@@ -190,24 +211,42 @@ export default class CVSetup extends Component
         }
 
         if (setupData) {
+            const data = { ...setupData };
+            for (const name in setupFields) {
+                const fields = this.store.record(setupRecordId(name));
+                if (fields && Object.keys(fields).length) {
+                    data[name] = fields;
+                }
+            }
             document.setups = document.setups || [];
             const index = document.setups.length;
-            document.setups.push(setupData);
+            document.setups.push(data);
             document.scenes[sceneIndex].setup = index;
         }
     }
 
     // Caches current setup state for future saving.
-    cacheSetupState()
+    cacheSetupState(origin = "local")
     {
         const features = CVSetup.featureMap;
+        const store = this.store;
 
-        for (const name in features) {
-            const featureData = this[name].toData();
-            if (featureData) {
-                this._savedSetupData[name] = featureData;
+        store.group(() => {
+            for (const name in features) {
+                if (setupFields[name]) {
+                    const id = setupRecordId(name);
+                    const data = writeFields(this[name], name);
+                    store.apply(Object.keys(data)
+                        .filter(field => JSON.stringify(data[field]) !== JSON.stringify(store.get(id, field)))
+                        .map(field => ({ op: "set", id, field, value: data[field] })), origin);
+                    continue;
+                }
+                const featureData = this[name].toData();
+                if (featureData) {
+                    this._savedSetupData[name] = featureData;
+                }
             }
-        }
+        });
         this.language.ins.primarySceneLanguage.setValue(ELanguageType[this._savedSetupData.language.language]);
     }
 
@@ -219,6 +258,11 @@ export default class CVSetup extends Component
         const features = CVSetup.featureMap;
 
         for (const name in features) {
+            const fields = setupFields[name] && this.store.record(setupRecordId(name));
+            if (fields && Object.keys(fields).length) {
+                readFields(this[name], name, fields);
+                continue;
+            }
             const featureData = cachedData[name];
             if (featureData && name !== "tours") {
                 this[name].fromData(featureData);
@@ -228,6 +272,16 @@ export default class CVSetup extends Component
         this.slicer.ins.color.set();  
         this.reader.ins.enabled.set();
         this.reader.ins.position.set();
+    }
+
+    /** Shows what undo and other peers change in the saved setup. */
+    protected onStoreChange(changes: IChange[], origin: string)
+    {
+        if (origin === "local" || origin === "import") {
+            return;
+        }
+        const names = new Set(changes.map(change => change.id.replace(/^setup\//, "")));
+        names.forEach(name => setupFields[name] && readFields(this[name], name, this.store.record(setupRecordId(name)) || {}));
     }
 
     resetViewer() {    

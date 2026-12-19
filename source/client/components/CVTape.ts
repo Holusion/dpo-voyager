@@ -19,7 +19,7 @@ import { Matrix3, Vector3, Box3, Line, Group, BufferGeometry, LineBasicMaterial,
 
 import CObject3D, { Node, types, IPointerEvent } from "@ff/scene/components/CObject3D";
 
-import { EMarkerStyle, ITape, TMarkerStyle } from "client/schema/setup";
+import { EMarkerStyle } from "client/schema/setup";
 
 import { MeasurementMarker, createMarker } from "../utils/MeasurementMarker";
 import CVModel2 from "./CVModel2";
@@ -269,39 +269,7 @@ export default class CVTape extends CObject3D
         return true;
     }
 
-    fromData(data: ITape)
-    {
-        this.ins.copyValues({
-            visible: data.enabled,   // TODO: should probably be visible instead of enabled
-            startPosition: data.startPosition ?? this.ins.startPosition.schema.preset,
-            startDirection: data.startDirection ?? this.ins.startDirection.schema.preset,
-            endPosition: data.endPosition ?? this.ins.endPosition.schema.preset,
-            endDirection: data.endDirection ?? this.ins.endDirection.schema.preset,
-            markerStyle: EMarkerStyle[data.markerStyle] ?? this.ins.markerStyle.schema.preset
-        });
-        
-    }
 
-    toData(): ITape
-    {
-        const ins = this.ins;
-
-        if (ins.visible.value){
-            return {
-                enabled: ins.visible.cloneValue(),
-                markerStyle: EMarkerStyle[ins.markerStyle.value] as TMarkerStyle,
-                startPosition: ins.startPosition.cloneValue(),
-                startDirection: ins.startDirection.cloneValue(),
-                endPosition: ins.endPosition.cloneValue(),
-                endDirection: ins.endDirection.cloneValue()
-            };
-        } else {
-        return {
-                enabled: ins.visible.cloneValue(),
-                markerStyle: EMarkerStyle[ins.markerStyle.value] as TMarkerStyle,
-            }
-        }
-    }
 
     protected onPointerUp(event: IPointerEvent)
     {

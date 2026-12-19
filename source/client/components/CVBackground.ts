@@ -15,10 +15,9 @@
  * limitations under the License.
  */
 
-import CBackground, { EBackgroundStyle } from "@ff/scene/components/CBackground";
+import CBackground from "@ff/scene/components/CBackground";
 import { Node } from "@ff/scene/components/CObject3D";
 
-import { IBackground, TBackgroundStyle } from "client/schema/setup";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -46,25 +45,5 @@ export default class CVBackground extends CBackground
     {
         super(node, id);
         this.background.layers.set(1);
-    }
-
-    fromData(data: IBackground)
-    {
-        this.ins.copyValues({
-            style: EBackgroundStyle[data.style] || EBackgroundStyle.Solid,
-            color0: data.color0 || [ 0.2, 0.25, 0.3 ],
-            color1: data.color1 || [ 0.01, 0.03, 0.05 ],
-        });
-    }
-
-    toData(): IBackground
-    {
-        const ins = this.ins;
-
-        return {
-            style: EBackgroundStyle[ins.style.value] as TBackgroundStyle,
-            color0: ins.color0.cloneValue(),
-            color1: ins.color1.cloneValue(),
-        };
     }
 }
