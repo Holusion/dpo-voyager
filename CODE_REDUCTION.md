@@ -15,9 +15,9 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 | 9 | Remove unused CSS selectors | −210 | Low | 0 |
 | 2 | Drop ff-core `Vector2/3/4`, slim `Color` | −2,000 (with tests) | Low | 0 |
 | 6 | Remove unused generic parts of ff-graph | −770 | Low | 0 |
-| 7 | Single-source document schema | −600 | Low | 1 |
-| 1 | Declarative document serialization | −1,200 to −1,400 | Low, with round-trip tests | 1 |
-| 4 | Collapse the light stack | −700 to −1,000 (overlaps 1) | Medium | 1 |
+| 7 | Single-source document schema | ~−400 at most; dropped | Low | — |
+| 1 | Declarative document serialization | −1,200 to −1,400 estimated; −143 done | Low, with round-trip tests | 1 |
+| 4 | Collapse the light stack | −700 to −1,000 estimated; −441 done | Medium | 1 |
 | C | Reactive UI binding, Lit 3 | −500 to −800 | Medium | 2 |
 | 3 | Replace the dock system with a fixed layout | −1,100 to −1,300 | Medium | 2 |
 | 5 | One property editor, decide on the expert column | −600 to −900 | Medium | 2 |
@@ -41,8 +41,8 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 ## Runs and their order
 
 ```
-Run 0 (cleanup) ── independent, any time
-Run 1 (schema → serialization → lights)
+Run 0 (cleanup) ── done
+Run 1 (tests → serialization → lights) ── done
 Run 2 (C → 3 + 5 → E)          ← C before 3/5/E; 5 before B
 Run 3 (M → A → B → links → G)  ← A spike can start early; G last
 Run 4 (D)                      ← independent; easier after M
@@ -56,15 +56,38 @@ No dependencies, no behaviour changes. Done in three branches: `reduce/0a-cleanu
 - **#6 first:** removing ff-graph's JSON serialization leaves `TypeRegistry` close to unused. Keep it until A shows whether string-keyed component creation is still needed.
 - **#2's Color helper:** if Run 2 is planned, write the replacement as a plain module the new property editor (#5) can reuse.
 
-### Run 1: Schema, serialization, lights (7 → 1 → 4)
+### Run 1: Serialization and lights (tests → 1 → 4)
 
-These depend on each other in that order:
+Done in three stacked branches on `upstream/master`:
 
-1. **#7:** single-source the schema types, so serialization is checked against the real format.
-2. **#1:** the declarative mapping table, typed against those types.
-3. **#4:** collapse the light stack. It is mostly #1 applied to the eight lights, plus merging the ff-scene and client light classes.
+| Branch | Content | Lines |
+|--------|---------|------:|
+| `reduce/1a-roundtrip-tests` | Round-trip tests: three documents (every feature, a minimal one, the default template) must validate, save as recorded, save valid and re-save unchanged | +117 code, +3,365 fixtures |
+| `reduce/1b-serialization` | #1: `io/documentFields.ts` and field tables in 14 components and models | −143 |
+| `reduce/1c-lights` | #4: one `CVLight` mixin; each light class declares its fields | −441 |
 
-This run is valuable even if the rewrites never happen. If G does happen, the mapping table from #1 is a natural starting point for how the lean core declares properties.
+**#7 was dropped.** Deriving the interfaces from the JSON Schema saves about 400 lines at most, and needs either the published `*.schema.json` files turned into TS constants or a codegen step. The round-trip tests check the saved documents against the JSON Schema, which covers what #7 was for.
+
+**#1 saved far less than estimated.** The tables still name every saved field, so the gain is the fallback and default-skipping boilerplate around each field, about one line in two. The irregular code (`CVSnapshots`, `CVImagePlane`, `CVMeta`, `NVNode`, `CVCamera`, `CVNode`) was left alone; converting the parts of it that fit might save another 100 to 200 lines.
+
+**#4 collapsed only the client layer.** The ff-scene `C*Light` classes remain. Merging them in would save perhaps 200 to 300 more, but they are generic ff-scene code, so it belongs with M (Run 3).
+
+**Behaviour changes**, listed in the commit messages:
+- `||` fallbacks became `??`: for example, a viewer `arScale` of 0 is now kept, not read as 1.
+- An annotation `zoneIndex` below −1 is now saved.
+- The sun light now saves its tags.
+- An unknown shadow resolution reads as Medium for every light.
+
+**Upstream oddities the tests pin down** (recorded as they are, not fixed):
+- Loading a slicer axis resets `inverted`.
+- Material `normalSpace` is never read or written.
+- Annotation `visible` is not saved, and `expanded` always loads false.
+- A tape without `enabled` is saved as enabled.
+- A sun light without a time zone loads in the machine's time zone.
+- The default template's empty collection titles change on the first re-save.
+- Image planes can't build their shader without WebGL, so the tests stub it.
+
+**Merging into our `master`:** `CVModel2`, `CVViewer` and `CVOrbitNavigation` conflict, because our fork saves more fields (`castShadow`, `receiveShadow`, the `Default` shadow side, `introEnabled`, `pivot`). Each needs table entries added; the logic doesn't change.
 
 ### Run 2: Story editor UI (C → 3 + 5 → E)
 
@@ -127,7 +150,7 @@ Checked against `Smithsonian/dpo-voyager` `master` (875c886, rc-69, 2026-12-01).
 ### Effect on the runs
 
 - **Run 0** became three branches: two on upstream (#8, #9 and #2; then #6) and a small fork one.
-- **Run 1** is all upstream work.
+- **Run 1** is all upstream work; merging it into our `master` needs a few fork-only fields added to the tables.
 - **Run 2** is fork work, except C's foundation (Lit 3 plus the controller), which goes upstream first. The order becomes: C foundation (upstream) → C conversion, #3 + #5 → E (fork).
 - **Run 3, Run 4 and Run 5** are upstream work if upstream agrees. If not, they become fork-only, and our `master` diverges for good in the engine, which is the same decision the old constraint asked for.
 
@@ -218,6 +241,8 @@ The document schema is written twice:
 - JSON Schema in `schema/json/*.schema.json` (1,468 lines)
 
 Deriving the TS types from the JSON (for example with `json-schema-to-ts`'s `FromSchema`) removes most of the hand-written interfaces. Keep the JSON as the source of truth because it defines the file format.
+
+**Dropped in Run 1:** a closer count puts the saving at about 400 lines at most, and the round-trip tests already check saved documents against the JSON Schema.
 
 ### 8. Delete unreachable files
 
@@ -315,5 +340,5 @@ It also removes the "keep it generic" constraint that justifies 2, 5, 6 and ever
 ## Suggested start
 
 1. **Run 0:** done, about 3,100 lines in three branches (see PR #14).
-2. **Run 1:** add round-trip document tests first.
+2. **Run 1:** done, about −580 lines of code plus round-trip tests, in three branches (see PR #14).
 3. **The A spike, on a throwaway branch:** what falls away decides whether Run 3 is worth it, and how much of C to convert in Run 2.
