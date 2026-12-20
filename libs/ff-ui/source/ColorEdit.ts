@@ -6,7 +6,7 @@
  */
 
 import math from "@ff/core/math";
-import Color, { Vector3 } from "@ff/core/Color";
+import Color, { IVector3 } from "@ff/core/Color";
 
 import "./LineEdit";
 import { ILineEditChangeEvent } from "./LineEdit";
@@ -43,7 +43,7 @@ export default class ColorEdit extends CustomElement
     @property({ type: Boolean })
     numeric = false;
 
-    private _hsv: Vector3;
+    private _hsv: IVector3;
     private _lumSatSlider: VectorSlider;
     private _hueSlider: LinearSlider;
     private _alphaSlider: LinearSlider;
@@ -58,7 +58,7 @@ export default class ColorEdit extends CustomElement
 
         this.addEventListener("click", e => e.stopPropagation());
 
-        this._hsv = new Vector3();
+        this._hsv = { x: 0, y: 0, z: 0 };
         this._lumSatSlider = new VectorSlider().on("change", this.onLumSatChange);
         this._hueSlider = new LinearSlider().addClass("ff-hue-slider").on("change", this.onHueChange);
         this._hueSlider.direction = "vertical";

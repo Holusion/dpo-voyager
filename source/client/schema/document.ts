@@ -16,7 +16,6 @@
  */
 
 import { Index } from "@ff/core/types";
-import Vector2 from "@ff/core/Vector2";
 
 import { EUnitType, TUnitType, Vector3, Quaternion, Matrix4, ColorRGB } from "./common";
 import { IMeta } from "./meta";

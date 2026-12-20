@@ -198,46 +198,23 @@ export default function() {
             assert.approximately(c.w, 0.31, eps, "alpha");
         });
 
-        test("toHSL - rgb to hsl conversion (a)", function() {
+        test("toHSV - rgb to hsv conversion round-trips through setHSV", function() {
             const b = { x: 291, y: 0.31, z: 0.74 };
             const c = new Color();
-            c.setHSL(b);
-            const d = c.toHSL();
+            c.setHSV(b);
+            const d = c.toHSV();
             assert.approximately(d.x, b.x, eps, "hue");
             assert.approximately(d.y, b.y, eps, "saturation");
-            assert.approximately(d.z, b.z, eps, "luminance");
+            assert.approximately(d.z, b.z, eps, "value");
         });
 
-        test("toHSL - rgb to hsl conversion (b)", function() {
-            const b = { x: 35, y: 0.89, z: 0.12 };
-            const c = new Color();
-            c.setHSL(b.x, b.y, b.z);
-            const d = c.toHSL();
-            assert.approximately(d.x, b.x, eps, "hue");
-            assert.approximately(d.y, b.y, eps, "saturation");
-            assert.approximately(d.z, b.z, eps, "luminance");
-        });
-
-        test("inverseMultiply", function() {
-            const c = new Color(0.63, 0.42, 0.89, 0.2);
-            const d = c.clone();
-            const f = 0.52;
-            d.inverseMultiply(f);
-            assert.approximately(d.x, c.x * (1 - f) + f, eps, "red");
-            assert.approximately(d.y, c.y * (1 - f) + f, eps, "green");
-            assert.approximately(d.z, c.z * (1 - f) + f, eps, "blue");
-            assert.strictEqual(d.w, c.w, "alpha");
-        });
-
-        test("multiply", function() {
-            const c = new Color(0.63, 0.42, 0.89, 0.2);
-            const d = c.clone();
-            const f = 0.67;
-            d.multiply(f);
-            assert.approximately(d.x, c.x * f, eps, "red");
-            assert.approximately(d.y, c.y * f, eps, "green");
-            assert.approximately(d.z, c.z * f, eps, "blue");
-            assert.strictEqual(d.w, c.w, "alpha");
+        test("toHSV - writes into a given object", function() {
+            const c = new Color(1, 0.5, 0);
+            const hsv = { x: 0, y: 0, z: 0 };
+            assert.strictEqual(c.toHSV(hsv), hsv);
+            assert.approximately(hsv.x, 30, eps, "hue");
+            assert.approximately(hsv.y, 1, eps, "saturation");
+            assert.approximately(hsv.z, 1, eps, "value");
         });
     });
 };

@@ -1153,27 +1153,9 @@ $tour-entry-indent: 12px;
     border-left: $section-border;
   }
 
-  .sv-transparent-button {
-    flex: 0 1 auto;
-    padding: 6px;
-    border-radius: 2px;
-
-    .ff-text {
-      margin: 1px 2px;
-    }
-    .ff-icon {
-      height: 22px;
-      margin: 1px 2px;
-    }
-  }
-  
   .sv-centered {
     justify-content: center;
     padding: 0.3em 0 0.3em 0.3em;
-  }
-
-  .sv-blue-button {
-
   }
 }
 
@@ -1200,20 +1182,6 @@ $tour-entry-indent: 12px;
 .sv-text-scroll {
   animation:ticker 1s linear 1;
   text-overflow: clip;
-}
-
-////////////////////////////////////////////////////////////////////////////////
-// TARGET NAVIGATOR
-
-.sv-target-navigator {
-  .sv-content {
-    flex: 1;
-    margin: 2px 8px;
-    text-align: center;
-  }
-  .sv-title {
-    font-size: 1.1em;
-  }
 }
 
 ////////////////////////////////////////////////////////////////////////////////

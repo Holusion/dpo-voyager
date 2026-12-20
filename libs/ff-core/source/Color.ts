@@ -5,15 +5,22 @@
  * License: MIT
  */
 
-import Vector3, { IVector3 } from "./Vector3";
-import Vector4, { IVector4 } from "./Vector4";
-
 ////////////////////////////////////////////////////////////////////////////////
 
-export { Vector3, IVector3, Vector4, IVector4 };
+export interface IVector3
+{
+    x: number;
+    y: number;
+    z: number;
+}
+
+export interface IVector4 extends IVector3
+{
+    w: number;
+}
 
 /**
- * RGB color with alpha channel. The class is compatible with Vector4,
+ * RGB color with alpha channel. The class is compatible with IVector4,
  * the field names for the colors are x (red), y (green), z (blue), and w (alpha).
  *
  * Source for RGB/HSL/HSV conversions: https://gist.github.com/mjackson/5311256
@@ -92,24 +99,6 @@ export default class Color implements IVector4
     set blueByte(value: number) { this.z = value / 255.0; }
     set alphaByte(value: number) { this.w = value / 255.0; }
 
-    inverseMultiply(factor: number): Color
-    {
-        this.x = this.x * (1 - factor) + factor;
-        this.y = this.y * (1 - factor) + factor;
-        this.z = this.z * (1 - factor) + factor;
-
-        return this;
-    }
-
-    multiply(factor: number): Color
-    {
-        this.x *= factor;
-        this.y *= factor;
-        this.z *= factor;
-
-        return this;
-    }
-
     copy(color: Color)
     {
         this.x = color.x;
@@ -130,85 +119,6 @@ export default class Color implements IVector4
         this.z = blue;
         this.w = alpha === undefined ? 1 : alpha;
 
-        return this;
-    }
-
-    setBytes(red: number, green: number, blue: number, alpha?: number)
-    {
-        this.x = red / 255;
-        this.y = green / 255;
-        this.z = blue / 255;
-        this.w = alpha === undefined ? 1 : alpha / 255;
-
-        return this;
-    }
-
-    setUInt24RGB(x: number)
-    {
-        this.x = (x >> 16) & 0xff;
-        this.y = (x >> 8) & 0xff;
-        this.z = x & 0xff;
-        this.w = 1;
-
-        return this;
-    }
-
-    setUInt32RGBA(x: number)
-    {
-        this.x = (x >> 24) & 0xff;
-        this.y = (x >> 16) & 0xff;
-        this.z = (x >> 8) & 0xff;
-        this.w = x & 0xff;
-        this.w = 1;
-
-        return this;
-    }
-
-    setRed(red: number) : Color
-    {
-        this.x = red;
-        return this;
-    }
-
-    setGreen(green: number) : Color
-    {
-        this.y = green;
-        return this;
-    }
-
-    setBlue(blue: number) : Color
-    {
-        this.z = blue;
-        return this;
-    }
-
-    setAlpha(alpha: number) : Color
-    {
-        this.w = alpha;
-        return this;
-    }
-
-    setRedByte(red: number) : Color
-    {
-        this.x = red / 255;
-        return this;
-    }
-
-    setGreenByte(green: number) : Color
-    {
-        this.y = green / 255;
-        return this;
-    }
-
-    setBlueByte(blue: number) : Color
-    {
-        this.z = blue / 255;
-        return this;
-    }
-
-    setAlphaByte(alpha: number) : Color
-    {
-        this.w = alpha / 255;
         return this;
     }
 
@@ -358,46 +268,6 @@ export default class Color implements IVector4
         return this;
     }
 
-    toUInt24RGB(): number
-    {
-        return Math.floor(this.x * 255) << 16
-            + Math.floor(this.y * 255) << 8
-            + Math.floor(this.z * 255);
-    }
-
-    toUInt32RGBA(): number
-    {
-        return Math.floor(this.x * 255) << 24
-            + Math.floor(this.y * 255) << 16
-            + Math.floor(this.z * 255) << 8
-            + Math.floor(this.w * 255);
-    }
-
-    toVector3(rgb: IVector3): IVector3
-    {
-        if (rgb) {
-            rgb.x = this.r;
-            rgb.y = this.g;
-            rgb.z = this.b;
-            return rgb;
-        }
-
-        return new Vector3(this.r, this.g, this.b);
-    }
-
-    toVector4(rgba: IVector4): IVector4
-    {
-        if (rgba) {
-            rgba.x = this.r;
-            rgba.y = this.g;
-            rgba.z = this.b;
-            rgba.w = this.a;
-            return rgba;
-        }
-
-        return new Vector4(this.r, this.g, this.b, this.a);
-    }
-
     toHSV(hsv?: IVector3): IVector3
     {
         let r = this.x, g = this.y, b = this.z;
@@ -420,31 +290,7 @@ export default class Color implements IVector4
             return hsv;
         }
 
-        return new Vector3(h, s, v);
-    }
-
-    toHSL(hsl?: IVector3): IVector3
-    {
-        let r = this.x, g = this.y, b = this.z;
-
-        let min = Math.min(r, g, b);
-        let max = Math.max(r, g, b);
-        let d = max - min;
-        let h = 0, s = 0, l = (max + min) * 0.5;
-
-        if (d !== 0) {
-            s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-            h = (r === max ? (g - b) / d + (g < b ? 6 : 0) : g === max ? 2 + (b - r) / d : 4 + (r - g) / d) * 60;
-        }
-
-        if (hsl) {
-            hsl.x = h;
-            hsl.y = s;
-            hsl.z = l;
-            return hsl;
-        }
-
-        return new Vector3(h, s, l);
+        return { x: h, y: s, z: v };
     }
 
     toRGBArray(arr?: number[])

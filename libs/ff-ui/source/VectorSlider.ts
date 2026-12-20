@@ -6,19 +6,23 @@
  */
 
 import math from "@ff/core/math";
-import Vector2 from "@ff/core/Vector2";
-
 import CustomElement, { customElement, html, property, PropertyValues } from "./CustomElement";
 import DragHelper, { IDragTarget } from "./DragHelper";
 
 ////////////////////////////////////////////////////////////////////////////////
+
+export interface IVector2
+{
+    x: number;
+    y: number;
+}
 
 export interface IVectorSliderChangeEvent extends CustomEvent
 {
     type: "change";
     target: VectorSlider;
     detail: {
-        value: Vector2;
+        value: IVector2;
         isDragging: boolean;
     }
 }
@@ -27,7 +31,7 @@ export interface IVectorSliderChangeEvent extends CustomEvent
 export default class VectorSlider extends CustomElement implements IDragTarget
 {
     @property({ attribute: false })
-    value = new Vector2();
+    value: IVector2 = { x: 0, y: 0 };
 
     private _knob: CustomElement;
 
@@ -47,8 +51,7 @@ export default class VectorSlider extends CustomElement implements IDragTarget
 
     setXY(x: number, y: number)
     {
-        this.value.set(x, y);
-        this.requestUpdate();
+        this.value = { x, y };
     }
 
     dragStart(event: PointerEvent)
@@ -80,7 +83,7 @@ export default class VectorSlider extends CustomElement implements IDragTarget
         y = math.limit(y, 0, 1);
 
         if (x !== this.value.x || y !== this.value.y) {
-            this.value = this.value.set(x, y);
+            this.value = { x, y };
             this.emitChangeEvent(true);
         }
     }
