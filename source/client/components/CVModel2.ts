@@ -26,7 +26,7 @@ import * as helpers from "@ff/three/helpers";
 
 import { IDocument, INode } from "client/schema/document";
 import { EShaderMode } from "client/schema/setup";
-import { EDerivativeQuality, EDerivativeUsage, EUnitType, IModel, ESideType, TSideType, EAssetType, EMapType, IPBRMaterialSettings } from "client/schema/model";
+import { EDerivativeQuality, EDerivativeUsage, EUnitType, IModel, ESideType, EAssetType, EMapType, IPBRMaterialSettings } from "client/schema/model";
 
 import unitScaleFactor from "../utils/unitScaleFactor";
 import Derivative from "../models/Derivative";
@@ -41,6 +41,7 @@ import CVEnvironment from "./CVEnvironment";
 import CVSetup from "./CVSetup";
 import { Dictionary } from "client/../../libs/ff-core/source/types";
 import Asset from "client/models/Asset";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -50,6 +51,26 @@ const _quat = new Quaternion();
 const _quat1 = new Quaternion();
 const _box = new Box3();
 const _mat4 = new Matrix4();
+
+const _fields: DocumentFields = {
+    units: { key: "localUnits", enum: EUnitType, preset: EUnitType.cm },
+    visible: { preset: true, omit: true },
+    tags: { preset: "", omit: "" },
+    renderOrder: { preset: 0, omit: 0 },
+    shadowSide: { enum: ESideType, preset: ESideType.Back, omit: "Back" },
+    slicerEnabled: { preset: true, omit: true },
+};
+
+// saved when the material is overridden
+const _materialFields: DocumentFields = {
+    "material.color": {},
+    "material.opacity": {},
+    "material.hiddenOpacity": {},
+    "material.roughness": {},
+    "material.metalness": {},
+    "material.occlusion": {},
+    "material.doubleSided": {},
+};
 
 export interface ITagUpdateEvent extends ITypedEvent<"tag-update">
 {
@@ -535,15 +556,7 @@ export default class CVModel2 extends CObject3D
         if (data === null) {
             throw new Error("No saved document state");
         }
-        const units = EUnitType[data.units || "cm"];
-        ins.localUnits.setValue(isFinite(units) ? units : EUnitType.cm);
-
-        ins.visible.setValue(data.visible !== undefined ? data.visible : true);
-        ins.tags.setValue(data.tags || "");
-        ins.renderOrder.setValue(data.renderOrder !== undefined ? data.renderOrder : 0);
-
-        const side = ESideType[data.shadowSide || "Back"];
-        ins.shadowSide.setValue(isFinite(side) ? side : ESideType.Back);
+        readFields(ins, data, _fields);
 
         ins.position.reset();
         ins.rotation.reset();
@@ -561,20 +574,9 @@ export default class CVModel2 extends CObject3D
         }
 
         if (data.material) {
-            const material = data.material; 
-            ins.copyValues({
-                override: true,
-                color: material.color || ins.color.schema.preset,
-                opacity: material.opacity !== undefined ? material.opacity : ins.opacity.schema.preset,
-                hiddenOpacity: material.hiddenOpacity !== undefined ? material.hiddenOpacity : ins.hiddenOpacity.schema.preset,
-                roughness: material.roughness !== undefined ? material.roughness : ins.roughness.schema.preset,
-                metalness: material.metalness !== undefined ? material.metalness : ins.metalness.schema.preset,
-                occlusion: material.occlusion !== undefined ? material.occlusion : ins.occlusion.schema.preset,
-                doubleSided: material.doubleSided !== undefined ? material.doubleSided : ins.doubleSided.schema.preset
-            });
+            ins.override.setValue(true);
+            readFields(ins, data, _materialFields);
         }
-
-        ins.slicerEnabled.setValue(typeof data.slicerEnabled != "boolean" || data.slicerEnabled);
 
         if (data.overlayMap) {
             ins.overlayMap.setValue(data.overlayMap);
@@ -590,24 +592,8 @@ export default class CVModel2 extends CObject3D
 
     toDocument(document: IDocument, node: INode): number
     {
-        const data = {
-            units: EUnitType[this.ins.localUnits.getValidatedValue()]
-        } as IModel;
-
         const ins = this.ins;
-
-        if (!ins.visible.value) {
-            data.visible = false;
-        }
-        if (ins.tags.value) {
-            data.tags = ins.tags.value;
-        }
-        if (ins.renderOrder.value !== 0) {
-            data.renderOrder = ins.renderOrder.value;
-        }
-        if(ins.shadowSide.value != ESideType.Back) {
-            data.shadowSide = ESideType[this.ins.shadowSide.getValidatedValue()] as TSideType;
-        }
+        const data = writeFields<IModel>(ins, _fields);
 
         const position = ins.position.value;
         if (position[0] !== 0 || position[1] !== 0 || position[2] !== 0) {
@@ -621,19 +607,7 @@ export default class CVModel2 extends CObject3D
         }
 
         if (ins.override.value) {
-            data.material = {
-                color: ins.color.value,
-                opacity: ins.opacity.value,
-                hiddenOpacity: ins.hiddenOpacity.value,
-                roughness: ins.roughness.value,
-                metalness: ins.metalness.value,
-                occlusion: ins.occlusion.value,
-                doubleSided: ins.doubleSided.value
-            };
-        }
-
-        if (!ins.slicerEnabled.value){ 
-            data.slicerEnabled = false;
+            writeFields(ins, _materialFields, data);
         }
 
         if (ins.overlayMap.value !== 0) {

@@ -18,11 +18,19 @@
 import Component, { types } from "@ff/graph/Component";
 
 import { IInterface } from "client/schema/setup";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
 export enum EUIElements { none = 0, menu = 1, title = 2, logo = 4, language = 8, tour_exit = 16, help = 32, reset = 64}
 
+
+const _fields: DocumentFields = {
+    visible: {},
+    logo: {},
+    menu: {},
+    tools: {},
+};
 
 export default class CVInterface extends Component
 {
@@ -50,26 +58,12 @@ export default class CVInterface extends Component
 
     fromData(data: IInterface)
     {
-        data = data || {} as IInterface;
-
-        this.ins.setValues({
-            visible: data.visible !== undefined ? data.visible : true,
-            logo: data.logo !== undefined ? data.logo : true,
-            menu: data.menu !== undefined ? data.menu : true,
-            tools: data.tools !== undefined ? data.tools : true
-        });
+        readFields(this.ins, data, _fields);
     }
 
     toData(): IInterface
     {
-        const ins = this.ins;
-
-        return {
-            visible: ins.visible.value,
-            logo: ins.logo.value,
-            menu: ins.menu.value,
-            tools: ins.tools.value
-        };
+        return writeFields<IInterface>(this.ins, _fields);
     }
 
     isShowing(element: EUIElements) : boolean

@@ -32,6 +32,7 @@ import {getFocusableElements} from "../utils/focusHelpers";
 import CVSetup from "./CVSetup";
 import { CLight } from "./lights/CVLight";
 import CVAssetManager from "./CVAssetManager";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -57,6 +58,19 @@ export interface IViewerUpdateEvent extends ITypedEvent<"annotation-activate">
 /** Forces a detail argument on the events that carry one, and forbids it on the others. */
 type ViewerEventArgs<K extends keyof IViewerEventDetail> =
     IViewerEventDetail[K] extends void ? [] : [detail: IViewerEventDetail[K]];
+
+const _fields: DocumentFields = {
+    shader: { enum: EShaderMode, preset: EShaderMode.Default },
+    exposure: {},
+    toneMapping: { preset: false },
+    gamma: {},
+    isWallMountAR: { preset: false },
+    arScale: { preset: 1 },
+    annotationsVisible: { preset: false, omit: false },
+    activeTags: { preset: "", omit: "" },
+    sortedTags: { preset: "", omit: "" },
+    radioTags: { omit: false },
+};
 
 export default class CVViewer extends Component
 {
@@ -293,53 +307,12 @@ export default class CVViewer extends Component
 
     fromData(data: IViewer)
     {
-        const ins = this.ins;
-
-        ins.copyValues({
-            shader: EShaderMode[data.shader] || EShaderMode.Default,
-            exposure: data.exposure !== undefined ? data.exposure : ins.exposure.schema.preset,
-            toneMapping: data.toneMapping || false,
-            gamma: data.gamma !== undefined ? data.gamma : ins.gamma.schema.preset,
-            isWallMountAR: data.isWallMountAR || false,
-            arScale: data.arScale || 1.0,
-            annotationsVisible: !!data.annotationsVisible,
-            activeTags: data.activeTags || "",
-            sortedTags: data.sortedTags || "",
-            radioTags: data.radioTags !== undefined ? !!data.radioTags : ins.radioTags.schema.preset,
-        });
-
-        if (data.shader && EShaderMode[data.shader]){
-            ins.shader.setValue(EShaderMode[data.shader] || EShaderMode.Default);
-        }
+        readFields(this.ins, data, _fields);
     }
 
     toData(): IViewer
     {
-        const ins = this.ins;
-
-        const data: Partial<IViewer> = {
-            shader: EShaderMode[ins.shader.value] as TShaderMode,
-            exposure: ins.exposure.value,
-            toneMapping: ins.toneMapping.value,
-            gamma: ins.gamma.value,
-            isWallMountAR: ins.isWallMountAR.value,
-            arScale: ins.arScale.value
-        };
-
-        if (ins.annotationsVisible.value) {
-            data.annotationsVisible = true;
-        }
-        if (ins.activeTags.value) {
-            data.activeTags = ins.activeTags.value;
-        }
-        if (ins.sortedTags.value) {
-            data.sortedTags = ins.sortedTags.value;
-        }
-        if (ins.radioTags.value) {
-            data.radioTags = ins.radioTags.value;
-        }
-
-        return data as IViewer;
+        return writeFields<IViewer>(this.ins, _fields);
     }
 
     protected refreshTagCloud()

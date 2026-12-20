@@ -30,6 +30,7 @@ import NVNode from "client/nodes/NVNode";
 import CVEnvironmentLight from "./lights/CVEnvironmentLight";
 import CVModel2, { IModelLoadEvent } from "./CVModel2";
 import { TImageQuality, TImageUsage } from "client/schema/meta";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 
 const images = ["studio_small_08_1k.hdr", "capture_tent_mockup-v2-1k.hdr", "spruit_sunrise_1k_HDR.hdr"];
@@ -37,6 +38,12 @@ const images = ["studio_small_08_1k.hdr", "capture_tent_mockup-v2-1k.hdr", "spru
 ////////////////////////////////////////////////////////////////////////////////
 
 const _euler = new Euler();
+
+const _fields: DocumentFields = {
+    index: { key: "imageIndex" },
+    visible: {},
+    rotation: {},
+};
 
 export default class CVEnvironment extends Component
 {
@@ -184,24 +191,12 @@ export default class CVEnvironment extends Component
 
     fromData(data: IEnvironment)
     {
-        const ins = this.ins;
-
-        this.ins.copyValues({
-          rotation : data.rotation ?? ins.rotation.schema.preset ,
-          imageIndex : data.index ??  ins.imageIndex.schema.preset,
-          visible : data.visible ?? ins.visible.schema.preset,
-        })
+        readFields(this.ins, data, _fields);
     }
 
     toData(): IEnvironment
     {
-        const ins = this.ins;
-
-        return {
-            index: ins.imageIndex.value,
-            visible: ins.visible.value,
-            rotation: ins.rotation.cloneValue()
-        };
+        return writeFields<IEnvironment>(this.ins, _fields);
     }
 
     protected loadEnvironmentMap() {

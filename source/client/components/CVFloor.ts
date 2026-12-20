@@ -23,10 +23,21 @@ import { types } from "@ff/graph/Component";
 import { IFloor } from "client/schema/setup";
 import CVScene from "./CVScene";
 import { Vector3 } from "three";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
 const _vec3 = new Vector3();
+
+const _fields: DocumentFields = {
+    visible: { preset: false },
+    position: { preset: [ 0, -25, 0 ] },
+    size: { key: "radius", preset: 50 },
+    color: { preset: [ 0.6, 0.75, 0.8 ] },
+    opacity: { preset: 0.5 },
+    receiveShadow: { preset: false },
+    autoSize: {},
+};
 
 export default class CVFloor extends CFloor
 {
@@ -117,31 +128,11 @@ export default class CVFloor extends CFloor
 
     fromData(data: IFloor)
     {
-        data = data || {} as IFloor;
-
-        this.ins.copyValues({
-            visible: !!data.visible,
-            position: data.position || [ 0, -25, 0 ],
-            radius: data.size !== undefined ? data.size : 50,
-            color: data.color || [ 0.6, 0.75, 0.8 ],
-            opacity: data.opacity !== undefined ? data.opacity : 0.5,
-            receiveShadow: !!data.receiveShadow,
-            autoSize: data.autoSize !== undefined ? data.autoSize : true
-        });
+        readFields(this.ins, data, _fields);
     }
 
     toData(): IFloor
     {
-        const ins = this.ins;
-
-        return {
-            visible: ins.visible.value,
-            position: ins.position.cloneValue(),
-            size: ins.radius.value,
-            color: ins.color.cloneValue(),
-            opacity: ins.opacity.value,
-            receiveShadow: ins.receiveShadow.value,
-            autoSize: this.addIns.autoSize.value
-        };
+        return writeFields<IFloor>(this.ins, _fields);
     }
 }

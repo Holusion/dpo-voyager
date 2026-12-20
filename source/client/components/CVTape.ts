@@ -28,6 +28,7 @@ import { EUnitType } from "client/schema/common";
 import unitScaleFactor from "client/utils/unitScaleFactor";
 import Annotation from "../models/Annotation";
 import CVStaticAnnotationView from "./CVStaticAnnotationView";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -37,6 +38,18 @@ const _vec3b = new Vector3();
 const _vec3up = new Vector3(0, 1, 0);
 
 export enum ETapeState { SetStart, SetEnd }
+
+const _fields: DocumentFields = {
+    // a document without this leaves the property undefined, as it always did
+    enabled: { key: "visible", preset: undefined },
+    markerStyle: { enum: EMarkerStyle },
+    startPosition: {},
+    startDirection: {},
+    endPosition: {},
+    endDirection: {},
+};
+// what a hidden tape saves
+const _hiddenFields: DocumentFields = { enabled: _fields.enabled, markerStyle: _fields.markerStyle };
 
 export default class CVTape extends CObject3D
 {
@@ -271,36 +284,12 @@ export default class CVTape extends CObject3D
 
     fromData(data: ITape)
     {
-        this.ins.copyValues({
-            visible: data.enabled,   // TODO: should probably be visible instead of enabled
-            startPosition: data.startPosition ?? this.ins.startPosition.schema.preset,
-            startDirection: data.startDirection ?? this.ins.startDirection.schema.preset,
-            endPosition: data.endPosition ?? this.ins.endPosition.schema.preset,
-            endDirection: data.endDirection ?? this.ins.endDirection.schema.preset,
-            markerStyle: EMarkerStyle[data.markerStyle] ?? this.ins.markerStyle.schema.preset
-        });
-        
+        readFields(this.ins, data, _fields);
     }
 
     toData(): ITape
     {
-        const ins = this.ins;
-
-        if (ins.visible.value){
-            return {
-                enabled: ins.visible.cloneValue(),
-                markerStyle: EMarkerStyle[ins.markerStyle.value] as TMarkerStyle,
-                startPosition: ins.startPosition.cloneValue(),
-                startDirection: ins.startDirection.cloneValue(),
-                endPosition: ins.endPosition.cloneValue(),
-                endDirection: ins.endDirection.cloneValue()
-            };
-        } else {
-        return {
-                enabled: ins.visible.cloneValue(),
-                markerStyle: EMarkerStyle[ins.markerStyle.value] as TMarkerStyle,
-            }
-        }
+        return writeFields<ITape>(this.ins, this.ins.visible.value ? _fields : _hiddenFields);
     }
 
     protected onPointerUp(event: IPointerEvent)
