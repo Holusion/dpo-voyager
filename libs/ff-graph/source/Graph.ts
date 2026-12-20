@@ -432,68 +432,6 @@ export default class Graph extends Publisher
     }
 
     /**
-     * Serializes the graph, its nodes and components.
-     * Returns graph serialization data, which must be cloned or stringified immediately.
-     */
-    toJSON()
-    {
-        const json: any = {};
-        const jsonNodes = [];
-
-        const nodes = this.nodes.getArray();
-        for (let i = 0, n = nodes.length; i < n; ++i) {
-            const node = nodes[i];
-
-            const jsonNode = this.nodeToJSON(node);
-
-            jsonNode.type = node.typeName;
-            jsonNode.id = node.id;
-
-            if (node.name) {
-                jsonNode.name = node.name;
-            }
-
-            jsonNodes.push(jsonNode);
-        }
-
-        if (jsonNodes.length > 0) {
-            json.nodes = jsonNodes;
-        }
-
-        return json;
-    }
-
-    /**
-     * Deserializes the graph, its nodes and components.
-     * @param json serialized graph data.
-     */
-    fromJSON(json)
-    {
-        if (json.nodes) {
-            json.nodes.forEach(jsonNode => {
-                const node = this.createCustomNode(jsonNode.type, jsonNode.name, jsonNode.id);
-                node.fromJSON(jsonNode);
-            });
-
-            // deserialize references between graphs, nodes, and components
-            json.nodes.forEach(jsonNode => {
-                const node = this.nodes.getById(jsonNode.id);
-                node.referencesFromJSON(jsonNode);
-            });
-        }
-    }
-
-    /**
-     * Override to control how nodes are serialized.
-     * Return serialization data or null if the node should be excluded from serialization.
-     * @param node The node to be serialized.
-     */
-    protected nodeToJSON(node: Node)
-    {
-        return node.toJSON();
-    }
-
-    /**
      * Adds a node to the graph and the system. Called by [[Node.attach]], do not call directly.
      * @param node
      * @private

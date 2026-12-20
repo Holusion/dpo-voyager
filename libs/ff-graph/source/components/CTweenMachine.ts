@@ -319,15 +319,6 @@ export default class CTweenMachine extends Component
         return !!this.getTarget(property);
     }
 
-    fromJSON(json: any)
-    {
-        super.fromJSON(json);
-
-        if (json.state) {
-            this.stateFromJSON(json.state);
-        }
-    }
-
     stateFromJSON(json: IMachineState)
     {
         if (json.targets) {
@@ -345,18 +336,6 @@ export default class CTweenMachine extends Component
         }
 
         this._startTime = 0;
-    }
-
-    toJSON(): any
-    {
-        const json = super.toJSON();
-
-        const state = this.stateToJSON();
-        if (state) {
-            json.state = state;
-        }
-
-        return json;
     }
 
     stateToJSON(): IMachineState

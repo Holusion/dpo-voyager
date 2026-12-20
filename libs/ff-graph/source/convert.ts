@@ -7,261 +7,71 @@
 
 export type ValueType = "number" | "boolean" | "string" | "object";
 
-const _identity = [
-    function(srcVal) {
-        return srcVal;
-    },
-    function(srcVal, dstVal) {
-        for (let i = 0, n = dstVal.length; i < n; ++i) {
-            dstVal[i] = srcVal[i];
-        }
-        return dstVal;
-    }
-];
+type Convert = (value: any) => any;
 
-const _toBoolean = [
-    function(srcVal) {
-        return !!srcVal;
-    },
-    function(srcVal, dstVal) {
-        for (let i = 0, n = dstVal.length; i < n; ++i) {
-            dstVal[i] = !!srcVal[i];
-        }
-        return dstVal;
-    }
-];
+const _identity: Convert = value => value;
+const _toBoolean: Convert = value => !!value;
+const _toString: Convert = value => String(value);
+const _parseFloat: Convert = value => parseFloat(value) || 0;
+const _booleanToNumber: Convert = value => value ? 1 : 0;
 
-const _toString = [
-    function(srcVal) {
-        return String(srcVal);
-    },
-    function(srcVal, dstVal) {
-        for (let i = 0, n = dstVal.length; i < n; ++i) {
-            dstVal[i] = String(srcVal[i]);
-        }
-        return dstVal;
-    }
-];
-
-const _parseFloat = [
-    function(srcVal) {
-        return parseFloat(srcVal) || 0;
-    },
-    function(srcVal, dstVal) {
-        for (let i = 0, n = dstVal.length; i < n; ++i) {
-            dstVal[i] = parseFloat(srcVal[i]) || 0;
-        }
-        return dstVal;
-    }
-];
-
-const _booleanToNumber = [
-    function(srcVal) {
-        return srcVal ? 1 : 0;
-    },
-    function(srcVal, dstVal) {
-        for (let i = 0, n = dstVal.length; i < n; ++i) {
-            dstVal[i] = srcVal[i] ? 1 : 0;
-        }
-        return dstVal;
-    }
-];
-
-const _illegalThrow = [
-    function(srcVal, dstVal) {
-        throw new Error(`illegal value conversion from ${typeof srcVal} to ${typeof dstVal}`);
-    },
-    function(srcVal, dstVal, elements) {
-        throw new Error(`illegal array conversion from ${typeof srcVal[0]} to ${typeof dstVal[0]}`);
-    }
-];
-
-const _conversionFunctions = {
-    "number": {
-        "number": _identity,
-        "boolean": _toBoolean,
-        "string": _toString,
-        "object": _illegalThrow
-    },
-    "boolean": {
-        "number": _booleanToNumber,
-        "boolean": _identity,
-        "string": _toString,
-        "object": _illegalThrow
-    },
-    "string": {
-        "number": _parseFloat,
-        "boolean": _toBoolean,
-        "string": _identity,
-        "object": _illegalThrow
-    },
-    "object": {
-        "number": _illegalThrow,
-        "boolean": _toBoolean,
-        "string": _toString,
-        "object": _identity
-    }
+// Converters by source type, then destination type; null if the types can't be converted.
+const _converters: Record<ValueType, Record<ValueType, Convert | null>> = {
+    "number": { "number": _identity, "boolean": _toBoolean, "string": _toString, "object": null },
+    "boolean": { "number": _booleanToNumber, "boolean": _identity, "string": _toString, "object": null },
+    "string": { "number": _parseFloat, "boolean": _toBoolean, "string": _identity, "object": null },
+    "object": { "number": null, "boolean": _toBoolean, "string": _toString, "object": _identity },
 };
-
-const _conversionTable = {
-    "number": {
-        "number": true,
-        "boolean": true,
-        "string": true,
-        "object": false
-    },
-    "boolean": {
-        "number": true,
-        "boolean": true,
-        "string": true,
-        "object": false
-    },
-    "string": {
-        "number": true,
-        "boolean": true,
-        "string": true,
-        "object": false
-    },
-    "object": {
-        "number": false,
-        "boolean": true,
-        "string": true,
-        "object": true
-    }
-};
-
-const _copyFunctions = [
-    [
-        function(srcVal, dstVal, fnConvert) {
-            return fnConvert(srcVal, dstVal); // value > value
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[0] = fnConvert(srcVal); // value > [0]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[1] = fnConvert(srcVal); // value > [1]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[2] = fnConvert(srcVal); // value > [2]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[3] = fnConvert(srcVal); // value > [3]
-            return dstVal;
-        }
-    ],
-    [
-        function(srcVal, dstVal, fnConvert) {
-            return fnConvert(srcVal[0]); // [0] > value
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[0] = fnConvert(srcVal[0]); // [0] > [0]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[1] = fnConvert(srcVal[0]); // [0] > [1]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[2] = fnConvert(srcVal[0]); // [0] > [2]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[3] = fnConvert(srcVal[0]); // [0] > [3]
-            return dstVal;
-        }
-    ],
-    [
-        function(srcVal, dstVal, fnConvert) {
-            return fnConvert(srcVal[1]); // [1] > value
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[0] = fnConvert(srcVal[1]); // [1] > [0]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[1] = fnConvert(srcVal[1]); // [1] > [1]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[2] = fnConvert(srcVal[1]); // [1] > [2]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[3] = fnConvert(srcVal[1]); // [1] > [3]
-            return dstVal;
-        }
-    ],
-    [
-        function(srcVal, dstVal, fnConvert) {
-            return fnConvert(srcVal[2]); // [2] > value
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[0] = fnConvert(srcVal[2]); // [2] > [0]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[1] = fnConvert(srcVal[2]); // [2] > [1]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[2] = fnConvert(srcVal[2]); // [2] > [2]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[3] = fnConvert(srcVal[2]); // [2] > [3]
-            return dstVal;
-        }
-    ],
-    [
-        function(srcVal, dstVal, fnConvert) {
-            return fnConvert(srcVal[3]); // [3] > value
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[0] = fnConvert(srcVal[3]); // [3] > [0]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[1] = fnConvert(srcVal[3]); // [3] > [1]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[2] = fnConvert(srcVal[3]); // [3] > [2]
-            return dstVal;
-        },
-        function(srcVal, dstVal, fnConvert) {
-            dstVal[3] = fnConvert(srcVal[3]); // [3] > [3]
-            return dstVal;
-        }
-    ]
-];
 
 function getConversionFunction(sourceType: ValueType, destinationType: ValueType, isArray: boolean)
 {
-    const index = isArray ? 1 : 0;
-    return _conversionFunctions[sourceType][destinationType][index] as (inVal: any, outVal: any) => any;
+    const convert = _converters[sourceType][destinationType];
+
+    if (!convert) {
+        return isArray ?
+            (srcVal, dstVal) => { throw new Error(`illegal array conversion from ${typeof srcVal[0]} to ${typeof dstVal[0]}`); } :
+            (srcVal, dstVal) => { throw new Error(`illegal value conversion from ${typeof srcVal} to ${typeof dstVal}`); };
+    }
+    if (!isArray) {
+        return (srcVal, dstVal) => convert(srcVal);
+    }
+
+    return (srcVal, dstVal) => {
+        for (let i = 0, n = dstVal.length; i < n; ++i) {
+            dstVal[i] = convert(srcVal[i]);
+        }
+        return dstVal;
+    };
 }
 
-function canConvert(sourceType, destinationType)
+function canConvert(sourceType: ValueType, destinationType: ValueType)
 {
-    return _conversionTable[sourceType][destinationType];
+    return !!_converters[sourceType][destinationType];
 }
 
+/**
+ * Returns a function copying a value, or one element of an array value (index >= 0),
+ * to the destination value or one of its elements.
+ */
 function getElementCopyFunction(sourceIndex: number, destinationIndex: number, fnConvert)
 {
-    if (sourceIndex === -1 && destinationIndex === -1) {
+    if (sourceIndex < 0 && destinationIndex < 0) {
         return fnConvert;
     }
-    if (sourceIndex <= 3 && destinationIndex <= 3) {
-        return _copyFunctions[sourceIndex + 1][destinationIndex + 1];
+    if (destinationIndex < 0) {
+        return (srcVal, dstVal, fnConvert) => fnConvert(srcVal[sourceIndex]);
+    }
+    if (sourceIndex < 0) {
+        return (srcVal, dstVal, fnConvert) => {
+            dstVal[destinationIndex] = fnConvert(srcVal);
+            return dstVal;
+        };
     }
 
-    return function(srcVal, dstVal, fnConvert) {
+    return (srcVal, dstVal, fnConvert) => {
         dstVal[destinationIndex] = fnConvert(srcVal[sourceIndex]);
         return dstVal;
-    }
+    };
 }
 
 function getMultiCopyFunction(sourceIsMulti: boolean, destinationIsMulti: boolean, fnCopy)

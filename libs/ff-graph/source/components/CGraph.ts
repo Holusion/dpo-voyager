@@ -124,22 +124,6 @@ export default class CGraph extends Component
         this._innerGraph.clear();
     }
 
-    fromJSON(json: any)
-    {
-        super.fromJSON(json);
-
-        this._innerGraph.clear();
-        this._innerGraph.fromJSON(json.graph);
-    }
-
-    toJSON()
-    {
-        const json = super.toJSON();
-
-        json.graph = this._innerGraph.toJSON();
-        return json;
-    }
-
     dump(indent = "")
     {
         super.dump(indent);

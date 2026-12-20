@@ -445,25 +445,6 @@ export default class CVAnnotationView extends CObject3D
         this.changed = true;
     }
 
-    toJSON()
-    {
-        const json = super.toJSON();
-
-        const data = this.toData();
-        if (data) {
-            json.data = data;
-        }
-
-        return json;
-    }
-
-    fromJSON(json: any)
-    {
-        if (json.data) {
-            this.fromData(json.data);
-        }
-    }
-
     toData(): IAnnotation[]
     {
         const keys = Object.keys(this._annotations);
