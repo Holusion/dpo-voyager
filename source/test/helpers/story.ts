@@ -60,9 +60,10 @@ export function createStory(data: IDocument): IStory
     system.graph.createCustomNode(NVoyagerStory, "Story");
     system.graph.createCustomNode(NVTasks, "Tasks");
 
-    // no server: text assets (articles) are empty, writes and listings succeed
+    // no server: text assets (articles) and audio clips are empty, writes and listings succeed
     const assetReader = system.getMainComponent(CVAssetReader);
     assetReader.getText = () => Promise.resolve("");
+    assetReader.getAudio = () => Promise.resolve(new ArrayBuffer(0));
     // system assets (language files) come from the repository instead of the CDN
     assetReader.getSystemJSON = async (assetPath: string) =>
         JSON.parse(await readFile(path.resolve(__dirname, "../../../assets", assetPath), "utf8"));

@@ -1,0 +1,282 @@
+{
+    "asset": {
+        "type": "application/si-dpo-3d.document+json",
+        "version": "1.0",
+        "generator": "Voyager"
+    },
+    "scene": 0,
+    "scenes": [
+        {
+            "units": "cm",
+            "nodes": [
+                0,
+                1
+            ],
+            "meta": 0,
+            "setup": 0
+        }
+    ],
+    "nodes": [
+        {
+            "translation": [
+                -60.07079548661092,
+                61.01049646137003,
+                123.16338275292263
+            ],
+            "rotation": [
+                -0.20258292765170796,
+                -0.22003533408899148,
+                -0.046769954059870646,
+                0.9530777410965207
+            ],
+            "scale": [
+                1,
+                0.9999999999999999,
+                1
+            ],
+            "name": "Camera",
+            "camera": 0
+        },
+        {
+            "rotation": [
+                0,
+                -0.22495105434386503,
+                0,
+                0.9743700647852351
+            ],
+            "name": "Lights",
+            "children": [
+                2,
+                3,
+                4
+            ]
+        },
+        {
+            "translation": [
+                -5.07141995584334,
+                5.552507421809702,
+                9.351489772342271
+            ],
+            "rotation": [
+                0.4829741072455526,
+                -0.10707280931314123,
+                0.18809980282186348,
+                0.8484632516582726
+            ],
+            "scale": [
+                2,
+                1.9999999999999998,
+                2
+            ],
+            "name": "Shadow Caster #1",
+            "light": 0
+        },
+        {
+            "translation": [
+                9.138460257765923,
+                5.4026627602143975,
+                5.594620560558628
+            ],
+            "rotation": [
+                0.3546969030895817,
+                0.16389300975709784,
+                -0.38610770336318506,
+                0.8356135648103293
+            ],
+            "scale": [
+                2,
+                2,
+                2
+            ],
+            "name": "Shadow Caster #2",
+            "light": 1
+        },
+        {
+            "name": "Environment",
+            "light": 2
+        }
+    ],
+    "cameras": [
+        {
+            "type": "perspective",
+            "perspective": {
+                "yfov": 52,
+                "znear": 0.1,
+                "zfar": 600
+            },
+            "autoNearFar": true
+        }
+    ],
+    "lights": [
+        {
+            "enabled": false,
+            "color": [
+                1,
+                0.95,
+                0.9
+            ],
+            "intensity": 0.01,
+            "type": "directional",
+            "shadowEnabled": true,
+            "shadowSize": 20,
+            "shadowIntensity": 50
+        },
+        {
+            "enabled": false,
+            "color": [
+                0.9,
+                0.95,
+                1
+            ],
+            "intensity": 0.01,
+            "type": "directional",
+            "shadowEnabled": true,
+            "shadowSize": 20,
+            "shadowIntensity": 60
+        },
+        {
+            "enabled": true,
+            "intensity": 1,
+            "type": "environment"
+        }
+    ],
+    "metas": [
+        {
+            "collection": {
+                "titles": {},
+                "intros": {
+                    "EN": ""
+                }
+            }
+        }
+    ],
+    "setups": [
+        {
+            "units": "cm",
+            "interface": {
+                "visible": true,
+                "logo": true,
+                "menu": true,
+                "tools": true
+            },
+            "viewer": {
+                "shader": "Default",
+                "exposure": 1,
+                "toneMapping": true,
+                "gamma": 2,
+                "isWallMountAR": false,
+                "arScale": 1
+            },
+            "reader": {
+                "enabled": false,
+                "position": "Overlay"
+            },
+            "navigation": {
+                "enabled": true,
+                "autoZoom": true,
+                "autoRotation": false,
+                "autoRotationSpeed": 10,
+                "lightsFollowCamera": true,
+                "type": "Orbit",
+                "orbit": {
+                    "orbit": [
+                        -24,
+                        -26,
+                        0
+                    ],
+                    "offset": [
+                        0,
+                        0,
+                        150
+                    ],
+                    "minOrbit": [
+                        -90,
+                        null,
+                        null
+                    ],
+                    "maxOrbit": [
+                        90,
+                        null,
+                        null
+                    ],
+                    "minOffset": [
+                        null,
+                        null,
+                        0.1
+                    ],
+                    "maxOffset": [
+                        null,
+                        null,
+                        10000
+                    ]
+                }
+            },
+            "background": {
+                "style": "RadialGradient",
+                "color0": [
+                    0.2,
+                    0.25,
+                    0.3
+                ],
+                "color1": [
+                    0.01,
+                    0.03,
+                    0.05
+                ]
+            },
+            "floor": {
+                "visible": false,
+                "position": [
+                    0,
+                    -25,
+                    0
+                ],
+                "size": 50,
+                "color": [
+                    0.6,
+                    0.75,
+                    0.8
+                ],
+                "opacity": 0.5,
+                "receiveShadow": false,
+                "autoSize": true
+            },
+            "grid": {
+                "visible": false,
+                "color": [
+                    0.5,
+                    0.7,
+                    0.8
+                ],
+                "opacity": 1
+            },
+            "tape": {
+                "enabled": false,
+                "markerStyle": "Pin"
+            },
+            "slicer": {
+                "enabled": false,
+                "color": [
+                    0,
+                    0.61,
+                    0.87
+                ]
+            },
+            "derivatives": {
+                "enabled": false
+            },
+            "environment": {
+                "index": 0,
+                "visible": false,
+                "rotation": [
+                    0,
+                    0,
+                    0
+                ]
+            },
+            "language": {
+                "language": "EN"
+            }
+        }
+    ]
+}
