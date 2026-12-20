@@ -17,21 +17,19 @@
 
 import CRectLight from "@ff/scene/components/CRectLight";
 
-import { IDocument, INode, ILight, ColorRGB, TLightType } from "client/schema/document";
-
-import { ICVLight } from "./CVLight";
+import { DocumentFields } from "client/io/documentFields";
+import { CVLight, lightFields } from "./CVLight";
 
 ////////////////////////////////////////////////////////////////////////////////
 
-export default class CVRectLight extends CRectLight implements ICVLight
+const _fields: DocumentFields = lightFields;
+
+export default class CVRectLight extends CVLight(CRectLight, "rect", _fields)
 {
     static readonly typeName: string = "CVRectLight";
-    static readonly type: TLightType = "rect";
 
     static readonly text: string = "Rectangular Light";
     static readonly icon: string = "area";
-
-    private _savedDocumentData;
 
     get settingProperties() {
         return [
@@ -49,64 +47,5 @@ export default class CVRectLight extends CRectLight implements ICVLight
             this.ins.color,
             this.ins.intensity,
         ];
-    }
-
-    dispose(): void {
-        super.dispose()
-    }
-
-    fromDocument(document: IDocument, node: INode): number
-    {
-        if (!isFinite(node.light)) {
-            throw new Error("light property missing in node");
-        }
-
-        this._savedDocumentData = JSON.parse(JSON.stringify(document.lights[node.light]));
-        this._savedDocumentData.name = node.name;
-        this.setFromSavedData();
-        return node.light;
-    }
-    
-    setFromSavedData() {
-        const ins = this.ins;
-        const data = this._savedDocumentData;
-
-        if (data.type !== CVRectLight.type) {
-            throw new Error(`light type mismatch: not a directional light (${data.type})`);
-        }
-
-        ins.name.setValue(data.name);
-
-        ins.copyValues({
-            enabled: data.enabled !== undefined ? data.enabled : ins.enabled.schema.preset,
-            color: data.color !== undefined ? data.color : ins.color.schema.preset,
-            intensity: data.intensity !== undefined ? data.intensity : ins.intensity.schema.preset,
-
-            position: ins.position.schema.preset,
-            target: ins.target.schema.preset,
-        });
-        ins.tags.setValue(data.tags || "");
-    }
-
-    toDocument(document: IDocument, node: INode): number
-    {
-        const ins = this.ins;
-
-        const data = {
-            enabled: ins.enabled.value,
-            color: ins.color.cloneValue() as ColorRGB,
-            intensity: ins.intensity.value
-        } as ILight;
-
-        if (ins.tags.value) {
-            data.tags = ins.tags.value;
-        }
-
-        data.type = CVRectLight.type;
-
-        document.lights = document.lights || [];
-        const lightIndex = document.lights.length;
-        document.lights.push(data);
-        return lightIndex;
     }
 }
