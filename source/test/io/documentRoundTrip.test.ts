@@ -75,6 +75,10 @@ describe("Document round trip", function() {
         source: path.join(fixtures, "full.svx.json"),
         saved: path.join(fixtures, "full.saved.json"),
     }, {
+        name: "a document leaving out every optional value",
+        source: path.join(fixtures, "minimal.svx.json"),
+        saved: path.join(fixtures, "minimal.saved.json"),
+    }, {
         name: "the default document",
         source: path.join(templates, "default.svx.json"),
         saved: path.join(fixtures, "default.saved.json"),
