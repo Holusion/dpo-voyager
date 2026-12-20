@@ -34,7 +34,7 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 
 - **Documents must keep loading.** `.svx.json` files in the wild must load unchanged, and saved files must stay readable by upstream Voyager unless the format is deliberately forked. Add round-trip tests on real scene documents before Run 1 and before anything in Run 3 or later.
 - **Properties stay addressable by path.** Snapshots, tours and actions store state as `"<component>/<property>"` paths, and the document records them through `pathMap`. The property editors and the audio/action triggers work on the same properties. A rewrite may change how properties are stored and wired, but every piece of state must remain a named, typed property reachable by a stable path.
-- **Upstream merges.** Every run makes pulling changes from Smithsonian upstream harder; from Run 3 on, it effectively ends. Decide on this before Run 3.
+- **Upstream first where possible.** Work meant for Smithsonian upstream is branched from `upstream/master`, not from our `master`; the UI work stays on our `master`. See [Upstream or fork](#upstream-or-fork) for the split.
 - **Small test suite.** Tests total ~3k lines, so most regressions will be found by hand, in the story editor especially.
 
 ## Runs and their order
@@ -89,6 +89,52 @@ Independent of the others. It is easier after M (ff-scene's `CAssetManager` and 
 ### Run 5: Animation timeline (F)
 
 Snapshots address state through the graph's property paths. If Run 3 happens, do F after it, so the timeline is written against the final property model. If Run 3 does not happen, F can go at any time after Run 1.
+
+---
+
+## Upstream or fork
+
+Checked against `Smithsonian/dpo-voyager` `master` (875c886, rc-69, 2026-12-01).
+
+- **History:** upstream is a strict ancestor of our `master`: we are 110 commits ahead and 0 behind. A branch cut from `upstream/master` merges into our `master` cleanly unless it touches the same lines as our own commits.
+- **Size:** upstream is ~63.3k lines (client 38.7k), ours ~66.9k (client 42.3k).
+- **Where we differ:**
+  - **Libs:** only 12 files differ. ff-core and ff-graph are identical. Elsewhere: ff-scene's `PropertyField` and styles, ff-three's `CameraController` (Fly/Walk and the pivot), and ff-ui's dock tweaks plus `Popup`/`MessageBox` (deleted here).
+  - **Client:** the differences sit in the story UI (fixed dock layout, task bar, Settings panel, Collection, Capture), the explorer popups (`sv-modal`) and help, saving and asset writes, and fonts.
+- **Upstream is open to this kind of work:** it is active (~440 commits in 2026) and already merged lib refactors from us, e.g. "Replace CFullscreen with dedicated helpers" in rc-69.
+
+### Where each change belongs
+
+| ID | Base | Notes |
+|----|------|-------|
+| 2 | upstream | ff-core is identical; the same seven `Color` users exist upstream. |
+| 6 | upstream | ff-graph is identical. |
+| 8 | split | Upstream: the five ff-ui theme/normalize files (515 lines) are dead there too. Fork only: `_fonts.scss` and `overrides.scss` exist only here, and `ff-browser/localStorage.ts` is dead only here, because upstream still saves the dock layout with it. |
+| 9 | split | Upstream: the ff-ui utility classes and ~8 story selectors are dead there too. Fork only: the rest belongs to our own story UI. Ignore the `tox-*` hits: TinyMCE uses them at runtime. |
+| 7 | upstream | Schema identical apart from our `setup.schema.json` additions; land those first or together. |
+| 1 | upstream | Same serialization code. We changed `NVNode`, `CVModel2`, `CVSnapshots` and `CVTours` a little (node identity on round-trip), so expect small conflicts when merging back. |
+| 4 | upstream | Light files identical. |
+| C | split | Lit 3 and the reactive controller in `ff-ui/CustomElement` are upstream work. Converting the story views happens here, because most of them differ from upstream. Explorer views can go either way. |
+| 3 | fork | Upstream's story layout is user-rearrangeable and saved to localStorage, with regular and expert layouts. Removing the dock there drops a feature; our `master` already uses a fixed layout, which makes the dock pure overhead here. |
+| 5 | fork | The Settings panel and the expert-column question are our UI. ff-scene's property UI could go upstream later, if upstream also drops it. |
+| E | fork | Task views and `CVTask`/`CVTaskProvider` were heavily reworked here. |
+| M | upstream (small) | Upstream already holds the libs in-tree; what is left is aliases, tsconfigs and `tsc -b libs`. |
+| A, B, 6+, G | upstream | The engine is the same code in both. These are large and need upstream's buy-in first: open an issue or discussion with the A spike's numbers before writing PRs. |
+| D | upstream, with care | Same structure, but we changed `CVMediaManager`, `CVAssetWriter`, the readers and save reporting. Either send those changes upstream first, or do D here. |
+| F | upstream | Mostly the same code; we changed `CVSnapshots` and `CVTours` slightly. |
+
+### Effect on the runs
+
+- **Run 0** becomes two PRs: an upstream one (#2, #6, upstream halves of #8 and #9) and a small fork one (the fork-only dead files and CSS).
+- **Run 1** is all upstream work.
+- **Run 2** is fork work, except C's foundation (Lit 3 plus the controller), which goes upstream first. The order becomes: C foundation (upstream) → C conversion, #3 + #5 → E (fork).
+- **Run 3, Run 4 and Run 5** are upstream work if upstream agrees. If not, they become fork-only, and our `master` diverges for good in the engine, which is the same decision the old constraint asked for.
+
+### Workflow
+
+- **Upstream-bound work:** branch from `upstream/master`, open the PR on Smithsonian, and merge the same branch into our `master` without waiting for upstream's release cycle. Upstream merges branches rather than squashing, so pulling its release later is then mostly a no-op for that work.
+- **Fork work:** branch from our `master` as usual.
+- **Keep our `master` close to upstream** (merge each upstream release) so upstream branches keep merging cleanly.
 
 ---
 
@@ -256,7 +302,7 @@ It also removes the "keep it generic" constraint that justifies 2, 5, 6 and ever
 
 ## Checked and not worth pursuing
 
-- **`CameraController` / `UniversalCamera`:** custom and covered by tests; the Orbit, Fly and Walk modes are all used.
+- **`CameraController` / `UniversalCamera`:** custom and covered by tests; the Orbit, Fly and Walk modes are all used. Fly and Walk exist only in our fork; upstream's controller is orbit-only, at 459 lines.
 - **`RenderQuadView` / `QuadSplitter`:** the Pose task uses the quad layout.
 - **Light helpers and `Bracket`:** `CPickSelection` uses them for selection feedback.
 - **Annotation sprites (Circle, Standard, Extended):** they really differ; at best ~150 lines of shared code.
@@ -267,6 +313,6 @@ It also removes the "keep it generic" constraint that justifies 2, 5, 6 and ever
 
 ## Suggested start
 
-1. **Run 0:** mechanical and safe, about 3,300–3,500 lines.
+1. **Run 0:** mechanical and safe, about 3,300–3,500 lines. Most of it goes upstream (see [Upstream or fork](#upstream-or-fork)).
 2. **Run 1:** add round-trip document tests first.
 3. **The A spike, on a throwaway branch:** what falls away decides whether Run 3 is worth it, and how much of C to convert in Run 2.
