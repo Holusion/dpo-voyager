@@ -1,24 +1,98 @@
 # Code reduction study
 
-Survey of where Voyager (client + `libs/ff-*`) could shed code or complexity. Nothing here is implemented yet.
+Survey of where Voyager (client + `libs/ff-*`) could shed code or complexity. Nothing here is implemented yet. All figures are estimates. The rewrite figures (A–F) are rough orders of magnitude that need a closer look.
 
 Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `source/client` ~42.6k and `libs/ff-*` ~25.4k.
 
-Estimated realistic reduction: **~8–10k lines (12–15%)**, spread over a handful of independent changes. None of them requires rewriting the ff-graph core.
+- **Incremental changes (1–9):** ~8–10k lines (12–15%), without touching the core design.
+- **Rewrites (A–F):** perhaps another 5–8k lines. Their main benefit is fewer moving parts, not the line count.
 
-| # | Change | Est. lines | Risk |
-|---|--------|-----------:|------|
-| 1 | Declarative document serialization | −1,200 to −1,400 | Low, with round-trip tests |
-| 2 | Drop ff-core `Vector2/3/4`, slim `Color` | −1,900 (+ ~450 test lines) | Low |
-| 3 | Replace the ff-ui dock system with a fixed layout | −1,100 to −1,300 | Medium (story UI) |
-| 4 | Collapse the light stack | −700 to −1,000 (overlaps #1) | Medium |
-| 5 | One property editor instead of two | −600 to −900 | Medium |
-| 6 | Remove unused generic parts of ff-graph | −600 to −700 (−350 more with links) | Low / high for links |
-| 7 | Single-source document schema | −600 | Low |
-| 8 | Delete unreachable files | −660 | None |
-| 9 | Remove unused CSS selectors | −150 to −250 | Low |
+## The changes at a glance
 
-## Changes worth 1,000+ lines
+| ID | Change | Est. lines | Risk | Run |
+|----|--------|-----------:|------|-----|
+| 8 | Delete unreachable files | −660 | None | 0 |
+| 9 | Remove unused CSS selectors | −150 to −250 | Low | 0 |
+| 2 | Drop ff-core `Vector2/3/4`, slim `Color` | −1,900 | Low | 0 |
+| 6 | Remove unused generic parts of ff-graph | −600 to −700 | Low | 0 |
+| 7 | Single-source document schema | −600 | Low | 1 |
+| 1 | Declarative document serialization | −1,200 to −1,400 | Low, with round-trip tests | 1 |
+| 4 | Collapse the light stack | −700 to −1,000 (overlaps 1) | Medium | 1 |
+| C | Reactive UI binding, Lit 3 | −500 to −800 | Medium | 2 |
+| 3 | Replace the dock system with a fixed layout | −1,100 to −1,300 | Medium | 2 |
+| 5 | One property editor, decide on the expert column | −600 to −900 | Medium | 2 |
+| E | Story tasks without the component layer | −1,000 to −1,500 | High | 2 |
+| M | Merge `libs/ff-*` into the client | small | Low (but see upstream) | 3 |
+| A | One document instead of a graph of documents | −1,000 to −2,000 | High | 3 |
+| B | One scene hierarchy instead of two | −800 to −1,200 | High | 3 |
+| 6+ | Remove property links | −350 | High | 3 |
+| G | Lean ff-graph core | −1,500 to −2,500 | High | 3 |
+| D | One storage layer | −1,000 to −1,500 (uncertain) | Medium | 4 |
+| F | One timeline for animation | −800 to −1,200 | High | 5 |
+
+## Constraints for every run
+
+- **Documents must keep loading.** `.svx.json` files in the wild must load unchanged, and saved files must stay readable by upstream Voyager unless the format is deliberately forked. Add round-trip tests on real scene documents before Run 1 and before anything in Run 3 or later.
+- **Properties stay addressable by path.** Snapshots, tours and actions store state as `"<component>/<property>"` paths, and the document records them through `pathMap`. The property editors and the audio/action triggers work on the same properties. A rewrite may change how properties are stored and wired, but every piece of state must remain a named, typed property reachable by a stable path.
+- **Upstream merges.** Every run makes pulling changes from Smithsonian upstream harder; from Run 3 on, it effectively ends. Decide on this before Run 3.
+- **Small test suite.** Tests total ~3k lines, so most regressions will be found by hand, in the story editor especially.
+
+## Runs and their order
+
+```
+Run 0 (cleanup) ── independent, any time
+Run 1 (schema → serialization → lights)
+Run 2 (C → 3 + 5 → E)          ← C before 3/5/E; 5 before B
+Run 3 (M → A → B → links → G)  ← A spike can start early; G last
+Run 4 (D)                      ← independent; easier after M
+Run 5 (F)                      ← after Run 3 if Run 3 happens
+```
+
+### Run 0: Cleanup (8, 9, 2, 6)
+
+No dependencies, no behaviour changes. This run can be one PR or four.
+
+- **#6 first:** removing ff-graph's JSON serialization leaves `TypeRegistry` close to unused. Keep it until A shows whether string-keyed component creation is still needed.
+- **#2's Color helper:** if Run 2 is planned, write the replacement as a plain module the new property editor (#5) can reuse.
+
+### Run 1: Schema, serialization, lights (7 → 1 → 4)
+
+These depend on each other in that order:
+
+1. **#7:** single-source the schema types, so serialization is checked against the real format.
+2. **#1:** the declarative mapping table, typed against those types.
+3. **#4:** collapse the light stack. It is mostly #1 applied to the eight lights, plus merging the ff-scene and client light classes.
+
+This run is valuable even if the rewrites never happen. If G does happen, the mapping table from #1 is a natural starting point for how the lean core declares properties.
+
+### Run 2: Story editor UI (C → 3 + 5 → E)
+
+1. **C first:** with automatic subscriptions in place, #3, #5 and E are written once in the new style instead of the old. The move to Lit 3 belongs in C.
+   - **Overlap with A:** about 460 lines of C's target are active-document handlers that A would delete. If A is planned, leave them alone in C, or run the A spike first (see Run 3).
+2. **#3 and #5 together:** both rework the story editor's panels and the expert column. Decide whether Hierarchy, Inspector and Console stay before starting:
+   - Dropping them removes `HierarchyTreeView`, which B would otherwise have to rewrite.
+   - Dropping them also removes the `DocumentList`, which A deletes anyway.
+3. **E last:** it rewrites every task view; do it once the panel layout and the binding style are settled.
+
+### Run 3: Graph core (M → A → B → links → G)
+
+1. **M:** merge the libs into the client, so ff-graph and ff-scene can be changed as app code without keeping them generic.
+2. **A:** flatten the nested graphs. Start with a throwaway spike branch to see how much falls away; the spike can happen early, even before Run 2, because its result decides how much of C is worth converting.
+3. **B:** use three.js's scene graph as the only hierarchy. It touches every component that walks the hierarchy, so it comes after A, which already reduces the graphs to one. Do #5 first if the expert Hierarchy panel is to go.
+4. **Links (6+):** remove property links and replace the dozen call sites with direct value forwarding. Easier after A and B, which shrink the update-order questions links answer.
+5. **G:** lean ff-graph core. Last, because its savings come from A, B and the links removal; on its own it would only restate the current design.
+
+### Run 4: Storage layer (D)
+
+Independent of the others. It is easier after M (ff-scene's `CAssetManager` and `WebDAVProvider` become app code) and touches the Media panel, so coordinate it with Run 2's panel work.
+
+### Run 5: Animation timeline (F)
+
+Snapshots address state through the graph's property paths. If Run 3 happens, do F after it, so the timeline is written against the final property model. If Run 3 does not happen, F can go at any time after Run 1.
+
+---
+
+## Incremental changes in detail
 
 ### 1. Declarative document serialization
 
@@ -32,8 +106,6 @@ Most of it repeats one pattern:
 
 A single per-component mapping table (property name, document key, optional enum or transform) plus one generic reader/writer would replace most of it. The irregular cases (`CVSnapshots`, `CVImagePlane`) would keep custom code.
 
-Add round-trip tests on real scene documents first.
-
 ### 2. Delete ff-core `Vector2/3/4` and slim `Color`
 
 - **Vectors:** `Vector2.ts`, `Vector3.ts` and `Vector4.ts` total 1,560 lines and have only three users:
@@ -44,11 +116,9 @@ Add round-trip tests on real scene documents first.
   three.js already provides vector math.
 - **Color:** `Color.ts` (633 lines) is used in six places. They need only `fromArray`, `toString`, `setHSV`/`toHSV`, `toRGBArray`/`toRGBAArray`, `cloneValue` and `setString`. That fits in about 100 lines, or in `THREE.Color` plus an HSV helper.
 
-This is the easiest big win with the lowest risk.
-
 ### 3. Replace the ff-ui dock system with a fixed layout
 
-`DockView`, `DockPanel`, `DockStrip`, `DockStack` and `DockPanelHeader` total 1,152 lines, plus about 75 lines of dock SCSS in ff-ui and the story styles. Their only user is `ui/story/MainView.ts`, which hard-codes a single 3-column layout.
+`DockView`, `DockPanel`, `DockStrip`, `DockStack` and `DockPanelHeader` total 1,152 lines, plus about 75 lines of dock SCSS. Their only user is `ui/story/MainView.ts`, which hard-codes a single 3-column layout.
 
 - **Workarounds:** `MainView` works against the dock in about 30 places:
   - `getColumn()` reaches into `parentStack.parentElement`
@@ -71,8 +141,6 @@ The `CV*Light` files are nearly identical, each with ~75 lines of copy-pasted se
 
 Keep the light helpers in ff-three: `CPickSelection` uses them.
 
-## Changes worth ~500–900 lines
-
 ### 5. One property editor instead of two
 
 The story editor ships two property-editing UIs:
@@ -90,9 +158,10 @@ Two options:
 ### 6. Remove unused generic parts of ff-graph
 
 - **Undo framework:** `Commander`, `Command` and `CController` (~260 lines). `createActions` is never called.
-- **Graph serialization:** `toJSON`/`fromJSON` on `Graph`, `Node`, `Component`, `Property` and `PropertyGroup` (~180 lines). Voyager writes its own document format. Without it, the string-keyed `TypeRegistry` loses most of its purpose.
+- **Graph serialization:** `toJSON`/`fromJSON` on `Graph`, `Node`, `Component`, `Property` and `PropertyGroup` (~180 lines). Voyager writes its own document format.
 - **`convert.ts`:** 310 lines of type conversion between linked properties. It could drop to about 30, because Voyager's links connect properties of the same type.
-- **Property links themselves (another ~350 lines, higher risk):** they're used in about 12 places (`CVGrid`, `CVTape`, `CVSlicer`, `CVScene`, `CVModel2`, `CVViewer`, `CVEnvironmentLight`, `CVOrbitNavigation`, `CVPoseTask`). Links also decide the order components update in (`LinkableSorter`), so removing them needs care.
+
+**6+. Property links themselves (another ~350 lines, Run 3):** they're used in about 12 places (`CVGrid`, `CVTape`, `CVSlicer`, `CVScene`, `CVModel2`, `CVViewer`, `CVEnvironmentLight`, `CVOrbitNavigation`, `CVPoseTask`). Links also decide the order components update in (`LinkableSorter`), so removing them needs care.
 
 ### 7. Define the document schema once
 
@@ -102,8 +171,6 @@ The document schema is written twice:
 - JSON Schema in `schema/json/*.schema.json` (1,468 lines)
 
 Deriving the TS types from the JSON (for example with `json-schema-to-ts`'s `FromSchema`) removes most of the hand-written interfaces. Keep the JSON as the source of truth because it defines the file format.
-
-## Quick cleanups
 
 ### 8. Delete unreachable files
 
@@ -118,17 +185,74 @@ Tracing imports from the four webpack entry points finds no reference to:
 
 These are mostly ff-ui utility classes (`ff-position-*`, `ff-align-*`, `ff-caret-*`, `ff-frame`, `ff-menu`, …) and about 20 selectors in the story styles. The rest of the CSS is in use.
 
-## Lower complexity, few lines saved
+---
 
-**Merge the six `libs/ff-*` into the client.** This fork is their only consumer. Merging removes:
+## Rewrites in detail
+
+The figures below come from sizing the code involved, not from a design. Each needs a closer look before anyone commits to it.
+
+### A. One document instead of a graph of documents
+
+- **Today:** each `CVDocument` owns a nested `innerGraph`, held together by `CGraph` and `CRenderGraph`, with traversal flags like `acrossGraphs`. `CVDocumentProvider` announces "active document" changes.
+- **In practice:** there is only ever one document. `StoryApplication`, `ExplorerApplication` and `MiniApplication` all go through `createDocument` / `amendDocument` on that single active document, and reloading replaces it.
+- **Cost of the current design:**
+  - 33 files react to active-document changes (~460 lines of `onActiveDocument`-style handlers that subscribe and unsubscribe as documents swap).
+  - the nested-graph code in ff-graph and ff-scene
+  - the expert-mode `DocumentList`
+- **Proposal:** make the document the system's own graph, and rebuild on reload. Most of that wiring goes away.
+
+### B. One scene hierarchy instead of two
+
+- **Today:** `CHierarchy` (508 lines) keeps a parent/child tree of components, and `CTransform` mirrors it into three.js's `Object3D` tree. `CObject3D` and `CScene` then attach objects onto it.
+- **Proposal:** use three.js's tree as the only one, with each node owning an `Object3D`. That removes `CHierarchy`, most of the sync code, and part of `HierarchyTreeView`.
+
+### C. Reactive UI binding
+
+- **Today:** UI elements subscribe and unsubscribe by hand:
+  - about 980 lines of `connected` / `disconnected` / `onActive*` methods
+  - 220 `.on` / `.off` lines
+  - 78 manual `requestUpdate()` calls
+- **Proposal:** a Lit reactive controller (or signals) that subscribes automatically to the properties and components a view reads.
+- **Also needed:** the move from `lit-element` 2 / `lit-html` 1 to Lit 3; those versions are end-of-life anyway.
+- **Benefit:** besides the lines, it removes a whole class of subscription-leak and stale-view bugs.
+
+### D. One storage layer
+
+- **Today:** about 4,600 lines cover file access, through three separate paths:
+  - HTTP/WebDAV via ff-scene `CAssetManager` and `WebDAVProvider`, plus `CVAssetManager`
+  - drag-and-drop blob URLs via `CVStandaloneFileManager`
+  - the media tree via `CVMediaManager`
+
+  The readers (`io/*`, `CVAssetReader`), `CVAssetWriter`, the `Derivative`/`Asset` models and `CVModel2`'s loading code sit on top of these.
+- **Proposal:** one storage interface (read, list, write) with two implementations: HTTP/WebDAV, and in-memory or zip.
+- **Caveat:** the least certain estimate here; the area was measured, not read closely.
+
+### E. Story tasks without the component layer
+
+- **Today:** each editor mode is a `CV*Task` component paired with a `*TaskView` element (5,500 lines), plus 2,000 lines of tools and the task/tool providers.
+- **The glue:** activating and deactivating tasks, provider events, and copying state between task and view.
+- **Proposal:** let each view own its state and talk to the scene directly.
+
+### F. One timeline for animation
+
+- **Today:** `CTweenMachine`, `CVSnapshots`, `CVTours`, `CVActionManager`, `CVAudioManager` and their tasks total about 3,500 lines. Tours are sequences of snapshots, actions trigger state changes, and audio runs on its own clock.
+- **Proposal:** one timeline/state model that still reads and writes the current document format.
+
+### G. Lean ff-graph core
+
+After A, B and the links removal, what is left of ff-graph's core is about 3–4k lines: property groups, components, the update loop, registries, events (`Publisher`), trackers and providers. A lean core with the same property model might be ~1.5k.
+
+### M. Merge the libs into the client
+
+This fork is the only consumer of `libs/ff-*`. Merging removes:
 
 - six tsconfigs
 - the webpack and tsconfig path aliases
 - the `tsc -b libs` build
 
-It also removes the "keep it generic" constraint that justifies #2, #5 and #6.
+It also removes the "keep it generic" constraint that justifies 2, 5, 6 and everything in Run 3.
 
-**Caveat:** if changes are still pulled from Smithsonian upstream, every change listed here makes those merges harder.
+---
 
 ## Checked and not worth pursuing
 
@@ -139,9 +263,10 @@ It also removes the "keep it generic" constraint that justifies #2, #5 and #6.
 - **`CVARManager`:** a self-contained WebXR feature.
 - **Explorer UI:** already fairly lean.
 - **Whole dead files:** few beyond #8.
+- **A plain-class model with getters and setters** in place of the graph: ruled out by the property-path constraint above.
 
-## Suggested order
+## Suggested start
 
-1. Do #8 and #2: mechanical and safe, worth about 2,500 lines together.
-2. Do #1, after adding round-trip document tests. It gives the most lasting simplification and makes #4 cheaper.
-3. Do #3 and #5 together, since both rework the story editor's panels.
+1. **Run 0:** mechanical and safe, about 3,300–3,500 lines.
+2. **Run 1:** add round-trip document tests first.
+3. **The A spike, on a throwaway branch:** what falls away decides whether Run 3 is worth it, and how much of C to convert in Run 2.
