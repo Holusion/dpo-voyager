@@ -11,10 +11,10 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 
 | ID | Change | Est. lines | Risk | Run |
 |----|--------|-----------:|------|-----|
-| 8 | Delete unreachable files | −660 | None | 0 |
-| 9 | Remove unused CSS selectors | −150 to −250 | Low | 0 |
-| 2 | Drop ff-core `Vector2/3/4`, slim `Color` | −1,900 | Low | 0 |
-| 6 | Remove unused generic parts of ff-graph | −600 to −700 | Low | 0 |
+| 8 | Delete unreachable files | −240 | None | 0 |
+| 9 | Remove unused CSS selectors | −210 | Low | 0 |
+| 2 | Drop ff-core `Vector2/3/4`, slim `Color` | −2,000 (with tests) | Low | 0 |
+| 6 | Remove unused generic parts of ff-graph | −770 | Low | 0 |
 | 7 | Single-source document schema | −600 | Low | 1 |
 | 1 | Declarative document serialization | −1,200 to −1,400 | Low, with round-trip tests | 1 |
 | 4 | Collapse the light stack | −700 to −1,000 (overlaps 1) | Medium | 1 |
@@ -35,6 +35,7 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 - **Documents must keep loading.** `.svx.json` files in the wild must load unchanged, and saved files must stay readable by upstream Voyager unless the format is deliberately forked. Add round-trip tests on real scene documents before Run 1 and before anything in Run 3 or later.
 - **Properties stay addressable by path.** Snapshots, tours and actions store state as `"<component>/<property>"` paths, and the document records them through `pathMap`. The property editors and the audio/action triggers work on the same properties. A rewrite may change how properties are stored and wired, but every piece of state must remain a named, typed property reachable by a stable path.
 - **Upstream first where possible.** Work meant for Smithsonian upstream is branched from `upstream/master`, not from our `master`; the UI work stays on our `master`. See [Upstream or fork](#upstream-or-fork) for the split.
+- **One branch per future PR,** named `reduce/<run><letter>-<topic>` and created when its work starts. PR #14 tracks them.
 - **Small test suite.** Tests total ~3k lines, so most regressions will be found by hand, in the story editor especially.
 
 ## Runs and their order
@@ -50,7 +51,7 @@ Run 5 (F)                      ← after Run 3 if Run 3 happens
 
 ### Run 0: Cleanup (8, 9, 2, 6)
 
-No dependencies, no behaviour changes. This run can be one PR or four.
+No dependencies, no behaviour changes. Done in three branches: `reduce/0a-cleanup` (#8, #9, #2), `reduce/0b-graph-unused` (#6) and `reduce/0c-fork-cleanup` (fork-only leftovers).
 
 - **#6 first:** removing ff-graph's JSON serialization leaves `TypeRegistry` close to unused. Keep it until A shows whether string-keyed component creation is still needed.
 - **#2's Color helper:** if Run 2 is planned, write the replacement as a plain module the new property editor (#5) can reuse.
@@ -109,8 +110,8 @@ Checked against `Smithsonian/dpo-voyager` `master` (875c886, rc-69, 2026-12-01).
 |----|------|-------|
 | 2 | upstream | ff-core is identical; the same seven `Color` users exist upstream. |
 | 6 | upstream | ff-graph is identical. |
-| 8 | split | Upstream: the five ff-ui theme/normalize files (515 lines) are dead there too. Fork only: `_fonts.scss` and `overrides.scss` exist only here, and `ff-browser/localStorage.ts` is dead only here, because upstream still saves the dock layout with it. |
-| 9 | split | Upstream: the ff-ui utility classes and ~8 story selectors are dead there too. Fork only: the rest belongs to our own story UI. Ignore the `tox-*` hits: TinyMCE uses them at runtime. |
+| 8 | split | Upstream: the four ff-ui theme files (174 lines) are dead there too. Fork only: `ff-browser/localStorage.ts` is dead only here, because upstream still saves the dock layout with it. |
+| 9 | split | Upstream: the ff-ui utility classes and a dozen story and explorer selectors (~200 lines) are dead there too. Fork only: `.sv-collection-panel`. Ignore the `tox-*` hits (TinyMCE uses them at runtime) and `sv-annotation-img`/`sv-pin-annotation` (possibly used in authored content). |
 | 7 | upstream | Schema identical apart from our `setup.schema.json` additions; land those first or together. |
 | 1 | upstream | Same serialization code. We changed `NVNode`, `CVModel2`, `CVSnapshots` and `CVTours` a little (node identity on round-trip), so expect small conflicts when merging back. |
 | 4 | upstream | Light files identical. |
@@ -119,20 +120,20 @@ Checked against `Smithsonian/dpo-voyager` `master` (875c886, rc-69, 2026-12-01).
 | 5 | fork | The Settings panel and the expert-column question are our UI. ff-scene's property UI could go upstream later, if upstream also drops it. |
 | E | fork | Task views and `CVTask`/`CVTaskProvider` were heavily reworked here. |
 | M | upstream (small) | Upstream already holds the libs in-tree; what is left is aliases, tsconfigs and `tsc -b libs`. |
-| A, B, 6+, G | upstream | The engine is the same code in both. These are large and need upstream's buy-in first: open an issue or discussion with the A spike's numbers before writing PRs. |
+| A, B, 6+, G | upstream | The engine is the same code in both. These are large, and upstream may not want them; the A spike's numbers are the material to discuss with them. |
 | D | upstream, with care | Same structure, but we changed `CVMediaManager`, `CVAssetWriter`, the readers and save reporting. Either send those changes upstream first, or do D here. |
 | F | upstream | Mostly the same code; we changed `CVSnapshots` and `CVTours` slightly. |
 
 ### Effect on the runs
 
-- **Run 0** becomes two PRs: an upstream one (#2, #6, upstream halves of #8 and #9) and a small fork one (the fork-only dead files and CSS).
+- **Run 0** became three branches: two on upstream (#8, #9 and #2; then #6) and a small fork one.
 - **Run 1** is all upstream work.
 - **Run 2** is fork work, except C's foundation (Lit 3 plus the controller), which goes upstream first. The order becomes: C foundation (upstream) → C conversion, #3 + #5 → E (fork).
 - **Run 3, Run 4 and Run 5** are upstream work if upstream agrees. If not, they become fork-only, and our `master` diverges for good in the engine, which is the same decision the old constraint asked for.
 
 ### Workflow
 
-- **Upstream-bound work:** branch from `upstream/master`, open the PR on Smithsonian, and merge the same branch into our `master` without waiting for upstream's release cycle. Upstream merges branches rather than squashing, so pulling its release later is then mostly a no-op for that work.
+- **Upstream-bound work:** branch from `upstream/master` and push the branch to our repository only. Nothing is sent to Smithsonian until the work is fully done; the PRs there are opened by hand. Our `master` can merge the same branch meanwhile. Upstream merges branches rather than squashing, so pulling its release later is then mostly a no-op for that work.
 - **Fork work:** branch from our `master` as usual.
 - **Keep our `master` close to upstream** (merge each upstream release) so upstream branches keep merging cleanly.
 
@@ -222,10 +223,10 @@ Deriving the TS types from the JSON (for example with `json-schema-to-ts`'s `Fro
 
 Tracing imports from the four webpack entry points finds no reference to:
 
-- `libs/ff-ui/source/styles/_normalize.scss`, `_crt.scss`, `_bright.scss`, `_dark.scss` and `_midnight.scss` (515 lines)
-- `libs/ff-browser/source/localStorage.ts`
-- `source/client/ui/_fonts.scss`
-- `source/client/ui/story/editor_css/overrides.scss`
+- `libs/ff-ui/source/styles/_crt.scss`, `_bright.scss`, `_dark.scss` and `_midnight.scss` (174 lines)
+- `libs/ff-browser/source/localStorage.ts`, on our `master` only
+
+An earlier version of this list also named `_normalize.scss`, `ui/_fonts.scss` and `editor_css/overrides.scss`. That was wrong: the trace missed bare SCSS `@use "name"` and `?raw` imports, and all three are in use.
 
 ### 9. Remove unused CSS selectors
 
@@ -313,6 +314,6 @@ It also removes the "keep it generic" constraint that justifies 2, 5, 6 and ever
 
 ## Suggested start
 
-1. **Run 0:** mechanical and safe, about 3,300–3,500 lines. Most of it goes upstream (see [Upstream or fork](#upstream-or-fork)).
+1. **Run 0:** done, about 3,100 lines in three branches (see PR #14).
 2. **Run 1:** add round-trip document tests first.
 3. **The A spike, on a throwaway branch:** what falls away decides whether Run 3 is worth it, and how much of C to convert in Run 2.
