@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-
 import List from "@ff/ui/List";
 
 import CVOverlayTask, { EPaintMode } from "../../components/CVOverlayTask";
@@ -30,6 +29,8 @@ import { EDerivativeQuality } from "client/schema/model";
 @customElement("sv-overlay-task-view")
 export default class OverlayTaskView extends TaskView<CVOverlayTask>
 {
+    protected watches = this.watch(() => [ [ this.task, "update" ] ]);
+
     protected featureConfigMode = false;
 
     protected sceneview : HTMLElement = null;
@@ -42,7 +43,6 @@ export default class OverlayTaskView extends TaskView<CVOverlayTask>
     protected connected()
     {
         super.connected();
-        this.task.on("update", this.onUpdate, this);
 
         // get sceneview for cursor updates
         const explorer = (this.getRootNode() as Element).getElementsByTagName("voyager-explorer")[0];
@@ -51,7 +51,6 @@ export default class OverlayTaskView extends TaskView<CVOverlayTask>
 
     protected disconnected()
     {
-        this.task.off("update", this.onUpdate, this);
         this.task.ins.paintMode.setValue(EPaintMode.Interact);
 
         super.disconnected();
@@ -88,7 +87,6 @@ export default class OverlayTaskView extends TaskView<CVOverlayTask>
                 <ff-button text="Clear All" class="ff-control" @click=${this.onClickClearAll}></ff-button>
             </div>
         </div>` : null;
-
 
         return html`<div class="sv-commands">
             <ff-button text="Create" icon="create" @click=${this.onClickOverlayCreate}></ff-button>       

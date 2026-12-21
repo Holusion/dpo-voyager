@@ -28,7 +28,6 @@ import Notification from "@ff/ui/Notification";
 import "./AnnotationList";
 import { ISelectAnnotationEvent } from "./AnnotationList";
 
-
 import CVAnnotationView from "../../components/CVAnnotationView";
 import CVAnnotationsTask, { EAnnotationsTaskMode } from "../../components/CVAnnotationsTask";
 import { TaskView } from "../../components/CVTask";
@@ -43,6 +42,8 @@ export const MAX_LEAD_CHARS = 200;
 @customElement("sv-annotations-task-view")
 export default class AnnotationsTaskView extends TaskView<CVAnnotationsTask>
 {
+    protected watches = this.watch(() => [ [ this.task, "update" ] ]);
+
     private _dragCounter = 0;
     private _leadLimit = MAX_LEAD_CHARS;
     private _leadCharCount = 0;
@@ -61,14 +62,10 @@ export default class AnnotationsTaskView extends TaskView<CVAnnotationsTask>
         // get sceneview for cursor updates
         const explorer = (this.getRootNode() as Element).getElementsByTagName("voyager-explorer")[0];
         this.sceneview = explorer.shadowRoot.querySelector(".sv-scene-view") as HTMLElement;
-        
-        this.task.on("update", this.onUpdate, this);
     }
 
     protected disconnected()
     {
-        this.task.off("update", this.onUpdate, this);
-
         // set cursor to grab when leaving
         this.sceneview.style.cursor = "grab";
 

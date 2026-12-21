@@ -28,17 +28,7 @@ import { TaskView, customElement, html } from "../../components/CVTask";
 @customElement("sv-capture-task-view")
 export default class CaptureTaskView extends TaskView<CVCaptureTask>
 {
-    protected connected()
-    {
-        super.connected();
-        this.task.outs.ready.on("value", this.onPictureTaken, this);
-    }
-
-    protected disconnected()
-    {
-        this.task.outs.ready.off("value", this.onPictureTaken, this);
-        super.disconnected();
-    }
+    protected onPictureTakenWatch = this.watch(() => [ this.task.outs.ready ], this.onPictureTaken);
 
     protected render()
     {

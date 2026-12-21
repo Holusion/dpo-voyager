@@ -54,6 +54,7 @@ export default class NotesPanel extends NodeView
     ];
 
     protected noteTable: Table<INote>;
+    protected watches = this.watch(() => [ this.activeDocument?.setup.language.outs.uiLanguage ]);
 
     protected notes: INote[] = null;
     protected activeNote: INote = null;
@@ -177,15 +178,8 @@ export default class NotesPanel extends NodeView
 
     protected onActiveDocument(previous: CVDocument, next: CVDocument)
     {
-        if (previous) {
-            previous.setup.language.outs.uiLanguage.off("value", this.onUpdate, this);
-        }
-        if (next) {
-            next.setup.language.outs.uiLanguage.on("value", this.onUpdate, this);
-        }
         this.notes = null;
         this.activeNote = null;
-        this.requestUpdate();
     }
 
     protected onActiveNode(previous: NVNode, next: NVNode)

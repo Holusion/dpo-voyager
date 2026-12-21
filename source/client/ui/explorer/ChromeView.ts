@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-import Subscriber from "@ff/core/Subscriber";
 
 import "@ff/ui/ButtonGroup";
 
@@ -42,8 +41,32 @@ import type SceneView from "../SceneView";
 @customElement("sv-chrome-view")
 export default class ChromeView extends DocumentView
 {
-    protected documentProps = new Subscriber("value", this.onUpdate, this);
-    protected introProps = new Subscriber("value", this.onIntroEnabled, this);
+    protected watches = this.watch(() => {
+        const document = this.activeDocument;
+        const setup = document?.setup;
+        return [
+            this.toolProvider.ins.visible,
+            ...(setup ? [
+                setup.language.outs.activeLanguage,
+                setup.audio.outs.isPlaying,
+                setup.audio.outs.globalPlaying,
+                setup.audio.ins.captionsEnabled,
+                document.outs.title,
+                // the help button opens the introduction, or the help without one
+                document.outs.intro,
+                document.outs.assetPath,
+                setup.interface.ins.visible,
+                setup.interface.ins.logo,
+                setup.interface.ins.menu,
+                setup.viewer.ins.annotationsVisible,
+                setup.reader.ins.enabled,
+                setup.tours.ins.enabled,
+                setup.tours.outs.tourIndex,
+                setup.tours.outs.ending,
+            ] : []),
+        ];
+    });
+    protected introWatch = this.watch(() => [ this.activeDocument?.setup.viewer.ins.introEnabled ], this.onIntroEnabled);
     protected titleElement: HTMLDivElement;
     protected helpOpen = false;
     /** Closes the help while it's open */
@@ -70,11 +93,6 @@ export default class ChromeView extends DocumentView
     protected connected()
     {
         super.connected();
-        this.toolProvider.ins.visible.on("value", this.onUpdate, this);
-        this.activeDocument.setup.language.outs.activeLanguage.on("value", this.onUpdate, this);
-        this.activeDocument.setup.audio.outs.isPlaying.on("value", this.onUpdate, this);
-        this.activeDocument.setup.audio.outs.globalPlaying.on("value", this.onUpdate, this);
-        this.activeDocument.setup.audio.ins.captionsEnabled.on("value", this.onUpdate, this);
         this.titleElement = this.createElement("div", null);
         this.titleElement.classList.add("ff-ellipsis");
         this.assetPath = this.assetReader.getSystemAssetUrl("");
@@ -84,11 +102,6 @@ export default class ChromeView extends DocumentView
     protected disconnected()
     {
         this.removeEventListener("keydown", this.onKeyDown);
-        this.activeDocument.setup.audio.ins.captionsEnabled.off("value", this.onUpdate, this);
-        this.activeDocument.setup.audio.outs.globalPlaying.off("value", this.onUpdate, this);
-        this.activeDocument.setup.audio.outs.isPlaying.off("value", this.onUpdate, this);
-        this.activeDocument.setup.language.outs.activeLanguage.off("value", this.onUpdate, this);
-        this.toolProvider.ins.visible.off("value", this.onUpdate, this);
         super.disconnected();
     }
 
@@ -305,34 +318,6 @@ export default class ChromeView extends DocumentView
         const toolIns = this.toolProvider.ins;
         toolIns.visible.setValue(false);
         toolIns.closed.set();
-    }
-
-    protected onActiveDocument(previous: CVDocument, next: CVDocument)
-    {
-        if (previous) {
-            this.documentProps.off();
-            this.introProps.off();
-        }
-        if (next) {
-            const setup = next.setup;
-            this.documentProps.on(
-                next.outs.title,
-                // the help button opens the introduction, or the help without one
-                next.outs.intro,
-                next.outs.assetPath,
-                setup.interface.ins.visible,
-                setup.interface.ins.logo,
-                setup.interface.ins.menu,
-                setup.viewer.ins.annotationsVisible,
-                setup.reader.ins.enabled,
-                setup.tours.ins.enabled,
-                setup.tours.outs.tourIndex,
-                setup.tours.outs.ending,
-            );
-            this.introProps.on(setup.viewer.ins.introEnabled);
-        }
-
-        this.requestUpdate();
     }
 
     protected onKeyDown(e: KeyboardEvent)

@@ -38,19 +38,10 @@ import { EUnitType } from "client/schema/model";
 @customElement("sv-pose-task-view")
 export default class PoseTaskView extends TaskView<CVPoseTask>
 {
-    protected connected()
-    {
-        super.connected();
-        this.task.on("update", this.onUpdate, this);
-        this.task.outs.size.on("value", this.onUpdate, this);
-    }
-
-    protected disconnected()
-    {
-        this.task.outs.size.off("value", this.onUpdate, this);
-        this.task.off("update", this.onUpdate, this);
-        super.disconnected();
-    }
+    protected watches = this.watch(() => [
+        this.task.outs.size,
+        [ this.task, "update" ],
+    ]);
 
     protected render()
     {

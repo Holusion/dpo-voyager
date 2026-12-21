@@ -25,17 +25,25 @@ import { classMap } from "lit/directives/class-map.js";
 import CVStoryApplication, { ESaveState } from "../../components/CVStoryApplication";
 import CVCaptureTask from "../../components/CVCaptureTask";
 import CVTask from "../../components/CVTask";
-import CVTaskProvider, { ETaskMode, IActiveTaskEvent, ITaskSetEvent } from "../../components/CVTaskProvider";
+import CVTaskProvider, { ETaskMode } from "../../components/CVTaskProvider";
 import CVAssetReader from "../../components/CVAssetReader";
 import CVLanguageManager from "client/components/CVLanguageManager";
 import { getFocusableElements } from "client/utils/focusHelpers";
-
 
 ////////////////////////////////////////////////////////////////////////////////
 
 @customElement("sv-task-bar")
 export default class TaskBar extends SystemView
 {
+    protected watches = this.watch(() => [
+        this.story.outs.saveState,
+        [ this.taskProvider, "active-component" ],
+    ]);
+    protected onContentChangeWatch = this.watch(() => [
+        [ this.taskProvider, "scoped-components" ],
+        this.language.outs.uiLanguage,
+    ], this.onContentChange);
+
     /** Sent when the bar folds (detail true) or unfolds (detail false): the screen is narrow while it is folded. */
     static readonly foldEvent = "sv-task-bar-fold";
 
@@ -81,19 +89,11 @@ export default class TaskBar extends SystemView
 
     protected connected()
     {
-        this.taskProvider.on<ITaskSetEvent>("scoped-components", this.onContentChange, this);
-        this.taskProvider.on<IActiveTaskEvent>("active-component", this.onUpdate, this);
-        this.language.outs.uiLanguage.on("value", this.onContentChange, this);
-        this.story.outs.saveState.on("value", this.onUpdate, this);
         this.resizeObserver.observe(this);
     }
 
     protected disconnected()
     {
-        this.story.outs.saveState.off("value", this.onUpdate, this);
-        this.taskProvider.off<ITaskSetEvent>("scoped-components", this.onContentChange, this);
-        this.taskProvider.off<IActiveTaskEvent>("active-component", this.onUpdate, this);
-        this.language.outs.uiLanguage.off("value", this.onContentChange, this);
         this.resizeObserver.disconnect();
         this.closeMenu();
     }

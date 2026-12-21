@@ -41,17 +41,7 @@ export function sanitizeIntro(text: string)
 @customElement("sv-collection-task-view")
 export default class CollectionTaskView extends TaskView<CVCollectionTask>
 {
-    protected connected()
-    {
-        super.connected();
-        this.task.ins.showNotes.on("value", this.onUpdate, this);
-    }
-
-    protected disconnected()
-    {
-        this.task.ins.showNotes.off("value", this.onUpdate, this);
-        super.disconnected();
-    }
+    protected watches = this.watch(() => [ this.task.ins.showNotes ]);
 
     protected get documentProperties()
     {

@@ -32,6 +32,8 @@ import CVMediaManager from "client/components/CVMediaManager";
 @customElement("sv-audio-task-view")
 export default class AudioTaskView extends TaskView<CVAudioTask>
 {
+    protected watches = this.watch(() => [ [ this.task, "update" ] ]);
+
     private _dragCounter = 0;
 
     protected selectedIndex = -1;
@@ -44,7 +46,6 @@ export default class AudioTaskView extends TaskView<CVAudioTask>
     protected connected()
     {
         super.connected();
-        this.task.on("update", this.onUpdate, this);
 
         //this.addEventListener("drop", this.onDropFile);
     }
@@ -53,7 +54,6 @@ export default class AudioTaskView extends TaskView<CVAudioTask>
     {
         //this.removeEventListener("drop", this.onDropFile);
 
-        this.task.off("update", this.onUpdate, this);
         super.disconnected();
     }
 
@@ -145,7 +145,6 @@ export default class AudioTaskView extends TaskView<CVAudioTask>
         if(element.tagName != "INPUT") {
             return;
         }
-
 
         if(event.dataTransfer.files.length === 1) {
             newFile = event.dataTransfer.files.item(0);

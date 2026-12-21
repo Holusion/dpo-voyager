@@ -22,7 +22,6 @@ import List from "@ff/ui/List";
 import { showMessageBox } from "../MessageBox";
 import { ILineEditChangeEvent } from "@ff/ui/LineEdit";
 
-
 import Article from "../../models/Article";
 
 import CVArticlesTask from "../../components/CVArticlesTask";
@@ -34,20 +33,10 @@ import { DEFAULT_LANGUAGE, ELanguageType } from "client/schema/common";
 @customElement("sv-articles-task-view")
 export default class ArticlesTaskView extends TaskView<CVArticlesTask>
 {
+    protected onArticleChangeWatch = this.watch(() => [ this.task.outs.article ], this.onArticleChange);
+
     protected get documentProperties() {
         return [...super.documentProperties, this.activeDocument.setup.language.ins.primarySceneLanguage];
-    }
-
-    protected connected()
-    {
-        super.connected();
-        this.task.outs.article.on("value", this.onArticleChange, this);
-    }
-
-    protected disconnected()
-    {
-        this.task.outs.article.off("value", this.onArticleChange, this);
-        super.disconnected();
     }
 
     protected render()

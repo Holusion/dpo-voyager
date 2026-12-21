@@ -34,6 +34,11 @@ export default class ReaderView extends DocumentView
     protected reader: CVReader = null;
     protected tours: CVTours = null;
     protected language: CVLanguageManager = null;
+    protected watches = this.watch(() => this.reader ? [
+        this.reader.outs.content,
+        this.reader.outs.article,
+        this.language.outs.activeLanguage,
+    ] : []);
     protected firstRender: boolean = true;
 
     protected firstConnected()
@@ -126,22 +131,9 @@ export default class ReaderView extends DocumentView
 
     protected onActiveDocument(previous: CVDocument, next: CVDocument)
     {
-        if (previous) {
-            previous.setup.language.outs.activeLanguage.off("value", this.onUpdate, this);
-            this.reader.outs.content.off("value", this.onUpdate, this);
-            this.reader.outs.article.off("value", this.onUpdate, this);
-            this.tours = null;
-            this.language = null;
-            this.reader = null;
-        }
-        if (next) {
-            this.reader = next.setup.reader;
-            this.language = next.setup.language;
-            this.tours = next.setup.tours;
-            this.reader.outs.content.on("value", this.onUpdate, this);
-            this.reader.outs.article.on("value", this.onUpdate, this);
-            next.setup.language.outs.activeLanguage.on("value", this.onUpdate, this);
-        }
+        this.reader = next ? next.setup.reader : null;
+        this.language = next ? next.setup.language : null;
+        this.tours = next ? next.setup.tours : null;
     }
 
     protected onKeyDown(e: KeyboardEvent, id: string)

@@ -122,7 +122,7 @@ describe("showHelp", function() {
         expect(footer.className).to.equal("sv-help-footer");
         expect(footer.firstElementChild.getAttribute("text")).to.equal("Show help");
         expect(footer.lastElementChild.className).to.equal("sv-help-copyright");
-        expect(footer.lastElementChild.innerHTML.replace(/<!---->/g, ""), "lit's markers aside").to.equal("(c) <i>Ville de Seclin</i>");
+        expect(footer.lastElementChild.innerHTML.replace(/<!--.*?-->/g, ""), "lit's markers aside").to.equal("(c) <i>Ville de Seclin</i>");
 
         doc.ins.copyright.setValue("");
         await nextFrame();

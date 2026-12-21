@@ -21,9 +21,9 @@ import Tree, { customElement, property, PropertyValues, html } from "@ff/ui/Tree
 
 import { IComponentEvent, INodeChangeEvent } from "@ff/graph/Node";
 import { lightTypes } from "../../applications/coreTypes";
-import CVDocumentProvider, { IActiveDocumentEvent } from "../../components/CVDocumentProvider";
+import CVDocumentProvider from "../../components/CVDocumentProvider";
 import CVLanguageManager from "../../components/CVLanguageManager";
-import CVNodeProvider, { IActiveNodeEvent, INodesEvent } from "../../components/CVNodeProvider";
+import CVNodeProvider, { IActiveNodeEvent } from "../../components/CVNodeProvider";
 import { ELightType, ICVLight } from "../../components/lights/CVLight";
 import CVSunLight from "../../components/lights/CVSunLight";
 import NVNode from "../../nodes/NVNode";
@@ -51,6 +51,13 @@ class NodeTree extends Tree<NVNode>
     protected documentProvider: CVDocumentProvider = null;
     protected nodeProvider: CVNodeProvider = null;
 
+    protected watches = this.watch(() => [
+        [ this.documentProvider, "active-component" ],
+        [ this.nodeProvider, "scoped-nodes" ],
+        this.language.outs.uiLanguage,
+    ]);
+    protected activeNodeWatch = this.watch(() => [ [ this.nodeProvider, "active-node" ] ], this.onActiveNode);
+
     protected firstConnected()
     {
         super.firstConnected();
@@ -69,21 +76,12 @@ class NodeTree extends Tree<NVNode>
     protected connected()
     {
         super.connected();
-        this.documentProvider.on<IActiveDocumentEvent>("active-component", this.onUpdate, this);
-        this.nodeProvider.on<IActiveNodeEvent>("active-node", this.onActiveNode, this);
-        this.nodeProvider.on<INodesEvent>("scoped-nodes", this.onUpdate, this);
-        this.language.outs.uiLanguage.on("value", this.onUpdate, this);
         this.system.components.on(CLight, this.onLightNode, this);
-
     }
 
     protected disconnected()
     {
         this.system.components.off(CLight, this.onLightNode, this);
-        this.nodeProvider.off<INodesEvent>("scoped-nodes", this.onUpdate, this);
-        this.nodeProvider.off<IActiveNodeEvent>("active-node", this.onActiveNode, this);
-        this.documentProvider.off<IActiveDocumentEvent>("active-component", this.onUpdate, this);
-        this.language.outs.uiLanguage.on("value", this.onUpdate, this);
         this.unregisterLightNodes();
 
         super.disconnected();

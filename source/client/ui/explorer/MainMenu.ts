@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-import Subscriber from "@ff/core/Subscriber";
 import Notification from "@ff/ui/Notification";
 
 import CVAnalytics from "../../components/CVAnalytics";
@@ -37,7 +36,28 @@ import { isFullscreenActive, isFullscreenEnabled, onFullscreenChange, toggleFull
 @customElement("sv-main-menu")
 export default class MainMenu extends DocumentView
 {
-    protected documentProps = new Subscriber("value", this.onUpdate, this);
+    protected watches = this.watch(() => {
+        const setup = this.activeDocument?.setup;
+        return [
+            this.toolProvider.ins.visible,
+            ...(setup ? [
+                setup.language.outs.activeLanguage,
+                setup.audio.outs.narrationEnabled,
+                setup.audio.outs.narrationPlaying,
+                setup.interface.ins.tools,
+                setup.reader.ins.enabled,
+                setup.reader.outs.count,
+                setup.tours.ins.enabled,
+                setup.tours.outs.count,
+                setup.viewer.ins.annotationsVisible,
+            ] : []),
+        ];
+    });
+    // return the focus to the button that opened a closing panel
+    protected tourFocusWatch = this.watch(() => [ this.activeDocument?.setup.tours.ins.closed ], this.setTourFocus);
+    protected readerFocusWatch = this.watch(() => [ this.activeDocument?.setup.reader.ins.closed ], this.setReaderFocus);
+    protected annotationFocusWatch = this.watch(() => [ this.activeDocument?.setup.viewer.ins.annotationExit ], this.setAnnotationFocus);
+    protected toolsFocusWatch = this.watch(() => [ this.toolProvider.ins.closed ], this.setToolsFocus);
     protected shareButtonSelected = false;
     protected resizeObserver: ResizeObserver = null;
     protected isClipped: boolean = false;
@@ -66,13 +86,6 @@ export default class MainMenu extends DocumentView
     {
         super.connected();
         this.removeFullscreenListener = onFullscreenChange(() => this.onUpdate());
-        this.toolProvider.ins.visible.on("value", this.onUpdate, this);
-        this.activeDocument.setup.language.outs.activeLanguage.on("value", this.onUpdate, this);
-        this.activeDocument.setup.audio.outs.narrationEnabled.on("value", this.onUpdate, this);
-        this.activeDocument.setup.tours.ins.closed.on("value", this.setTourFocus, this);
-        this.activeDocument.setup.reader.ins.closed.on("value", this.setReaderFocus, this);
-        this.activeDocument.setup.viewer.ins.annotationExit.on("value", this.setAnnotationFocus, this);
-        this.toolProvider.ins.closed.on("value", this.setToolsFocus, this);
 
         if(!this.resizeObserver) { 
             this.resizeObserver = new ResizeObserver(() => this.onResize());
@@ -84,13 +97,6 @@ export default class MainMenu extends DocumentView
     {
         this.resizeObserver.disconnect();
 
-        this.toolProvider.ins.closed.off("value", this.setToolsFocus, this);
-        this.activeDocument.setup.viewer.ins.annotationExit.off("value", this.setAnnotationFocus, this);
-        this.activeDocument.setup.reader.ins.closed.off("value", this.setReaderFocus, this);
-        this.activeDocument.setup.tours.ins.closed.off("value", this.setTourFocus, this);
-        this.activeDocument.setup.audio.outs.narrationEnabled.off("value", this.onUpdate, this);
-        this.activeDocument.setup.language.outs.activeLanguage.off("value", this.onUpdate, this);
-        this.toolProvider.ins.visible.off("value", this.onUpdate, this);
         this.removeFullscreenListener();
         this.removeFullscreenListener = null;
         super.disconnected();
@@ -294,29 +300,6 @@ export default class MainMenu extends DocumentView
         else {
             console.warn("Can't focus. Element [" + elementID + "] not found.");
         }
-    }
-
-    protected onActiveDocument(previous: CVDocument, next: CVDocument)
-    {
-        if (previous) {
-            this.documentProps.off();
-        }
-        if (next) {
-            const setup = next.setup;
-
-            this.documentProps.on(
-                setup.interface.ins.tools,
-                setup.reader.ins.enabled,
-                setup.reader.outs.count,
-                setup.tours.ins.enabled,
-                setup.tours.outs.count,
-                setup.viewer.ins.annotationsVisible,
-                setup.audio.outs.narrationPlaying,
-                this.toolProvider.ins.visible
-            );
-        }
-
-        this.requestUpdate();
     }
 
     protected onResize() {

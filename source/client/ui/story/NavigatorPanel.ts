@@ -28,6 +28,8 @@ import CVMediaManager from "../../components/CVMediaManager";
 @customElement("sv-navigator-panel")
 export default class NavigatorPanel extends SystemView
 {
+    protected watches = this.watch(() => [ this.taskProvider.ins.mode ]);
+
     protected get taskProvider() {
         return this.system.getMainComponent(CVTaskProvider);
     }
@@ -35,16 +37,6 @@ export default class NavigatorPanel extends SystemView
     protected firstConnected()
     {
         this.classList.add("sv-panel", "sv-navigator-panel");
-    }
-
-    protected connected()
-    {
-        this.taskProvider.ins.mode.on("value", this.onUpdate, this);
-    }
-
-    protected disconnected()
-    {
-        this.taskProvider.ins.mode.off("value", this.onUpdate, this);
     }
 
     protected render()

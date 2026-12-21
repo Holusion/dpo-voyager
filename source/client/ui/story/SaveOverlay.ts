@@ -32,6 +32,8 @@ import CVStoryApplication, { ESaveState } from "../../components/CVStoryApplicat
 @customElement("sv-save-overlay")
 export default class SaveOverlay extends CustomElement
 {
+    protected onSaveStateWatch = this.watch(() => [ this.story.outs.saveState ], this.onSaveState);
+
     protected story: CVStoryApplication;
     protected language: CVLanguageManager;
 
@@ -52,13 +54,11 @@ export default class SaveOverlay extends CustomElement
 
     protected connected()
     {
-        this.story.outs.saveState.on("value", this.onSaveState, this);
         this.onSaveState();
     }
 
     protected disconnected()
     {
-        this.story.outs.saveState.off("value", this.onSaveState, this);
         this.release();
     }
 
