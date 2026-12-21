@@ -457,11 +457,6 @@ export default class Component extends Publisher implements ILinkable
     {
     }
 
-    requestSort()
-    {
-        this.graph.requestSort();
-    }
-
     /**
      * Returns true if this component has or inherits from the given type.
      * @param scope
@@ -484,13 +479,9 @@ export default class Component extends Publisher implements ILinkable
         return false;
     }
 
-    /**
-     * Removes links from all input and output properties.
-     */
-    unlinkAllProperties()
+    requestSort()
     {
-        this.ins.unlinkAllProperties();
-        this.outs.unlinkAllProperties();
+        this.graph.requestSort();
     }
 
     /**

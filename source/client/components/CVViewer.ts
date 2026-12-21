@@ -182,8 +182,8 @@ export default class CVViewer extends Component
         this.graph.components.on(Component, this.onAnyComponent, this);
         this.outs.tagCloud.on("value", this.onTagCloudUpdate, this);
 
-        this.ar.ins.wallMount.linkFrom(this.ins.isWallMountAR);
-        this.ar.ins.arScale.linkFrom(this.ins.arScale);
+        this.ar.ins.wallMount.follow(this.ins.isWallMountAR);
+        this.ar.ins.arScale.follow(this.ins.arScale);
     }
 
     dispose()

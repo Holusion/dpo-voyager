@@ -114,8 +114,8 @@ export default class CVScene extends CVNode
         this.graph.components.on(CVModel2, this.onModelComponent, this);
 
         this.models.forEach(model => {
-            model.ins.globalUnits.linkFrom(this.ins.units);
-            this.ins.modelUpdated.linkFrom(model.outs.updated);
+            model.ins.globalUnits.follow(this.ins.units);
+            this.ins.modelUpdated.follow(model.outs.updated);
             model.transform.ins.rotation.on("value", this.onModelTransformUpdate, this);
         });
     }
@@ -194,8 +194,8 @@ export default class CVScene extends CVNode
         const model = event.object;
 
         if (event.add) {
-            model.ins.globalUnits.linkFrom(this.ins.units);
-            this.ins.modelUpdated.linkFrom(model.outs.updated);
+            model.ins.globalUnits.follow(this.ins.units);
+            this.ins.modelUpdated.follow(model.outs.updated);
             model.transform.outs.matrix.on('value', this.onModelTransformUpdate, this);
         }
 

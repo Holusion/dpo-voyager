@@ -101,7 +101,7 @@ export default class CVSlicer extends Component
         super.create();
 
         const scene = this.getGraphComponent(CVScene);
-        this.ins.boundingBox.linkFrom(scene.outs.boundingBox);
+        this.ins.boundingBox.follow(scene.outs.boundingBox);
 
         this.graph.components.on(CVModel2, this.onModelComponent, this);
     }

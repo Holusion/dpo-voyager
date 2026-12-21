@@ -5,12 +5,9 @@
  * License: MIT
  */
 
-import isSubclass from "@ff/core/isSubclass";
 import Publisher, { ITypedEvent } from "@ff/core/Publisher";
 
-import { ValueType, canConvert } from "./convert";
 import PropertyGroup from "./PropertyGroup";
-import PropertyLink from "./PropertyLink";
 import { schemas, types, IPropertySchema, IPropertyTemplate } from "./propertyTypes";
 
 /////////////////////////////////////////////////////////////////////////////////
@@ -26,20 +23,24 @@ export interface IPropertyChangeEvent extends ITypedEvent<"change">
     property: Property;
 }
 
-export interface IPropertyLinkEvent extends ITypedEvent<"link">
-{
-    link: PropertyLink;
-    add: boolean;
-    remove: boolean;
-}
-
 export interface IPropertyDisposeEvent extends ITypedEvent<"dispose">
 {
     property: Property;
 }
 
+export type ValueType = "number" | "boolean" | "string" | "object";
+
+/** A source this property copies its value, or one element of it, from. See [[Property.follow]]. */
+interface IFollow
+{
+    source: Property;
+    sourceIndex: number | undefined;
+    destinationIndex: number | undefined;
+    copy: () => void;
+}
+
 /**
- * Linkable property.
+ * A component's input or output value.
  */
 export default class Property<T = any> extends Publisher
 {
@@ -51,15 +52,13 @@ export default class Property<T = any> extends Publisher
     readonly custom: boolean;
     readonly elementCount: number;
 
-    readonly inLinks: PropertyLink[];
-    readonly outLinks: PropertyLink[];
-
     private _group: PropertyGroup;
     private _key: string;
     private _path: string;
+    private _follows: IFollow[];
 
     /**
-     * Creates a new linkable property.
+     * Creates a new property.
      * @param path Name and group(s) the property is displayed under.
      * @param schema Property schema definition.
      * @param custom Marks the property as user-defined if set to true.
@@ -67,7 +66,7 @@ export default class Property<T = any> extends Publisher
     constructor(path: string, schema: IPropertySchema<T>, custom?: boolean)
     {
         super();
-        this.addEvents("value", "link", "change", "dispose");
+        this.addEvents("value", "change", "dispose");
 
         if (!schema || schema.preset === undefined) {
             throw new Error("missing schema/preset");
@@ -81,8 +80,7 @@ export default class Property<T = any> extends Publisher
         this.custom = custom || false;
         this.elementCount = isArray ? (preset as any).length : 1;
 
-        this.inLinks = [];
-        this.outLinks = [];
+        this._follows = [];
 
         this._group = null;
         this._key = "";
@@ -135,12 +133,12 @@ export default class Property<T = any> extends Publisher
     // }
 
     /**
-     * Removes the property from its group, removes all links.
+     * Removes the property from its group and stops following other properties.
      * Emits a [[IPropertyDisposeEvent]] event.
      */
     dispose()
     {
-        this.unlink();
+        this.unfollowAll();
 
         if (this._group) {
             this._group.removeProperty(this);
@@ -164,11 +162,6 @@ export default class Property<T = any> extends Publisher
         // TODO: Demo hack
         if (!noevent) {
             this.emit("value", value);
-        }
-
-        const outLinks = this.outLinks;
-        for (let i = 0, n = outLinks.length; i < n; ++i) {
-            outLinks[i].push();
         }
     }
 
@@ -205,11 +198,6 @@ export default class Property<T = any> extends Publisher
         }
 
         this.emit("value", this.value);
-
-        const outLinks = this.outLinks;
-        for (let i = 0, n = outLinks.length; i < n; ++i) {
-            outLinks[i].push();
-        }
     }
 
     cloneValue(): T
@@ -245,163 +233,6 @@ export default class Property<T = any> extends Publisher
         return this.validateValue(value);
     }
 
-    linkTo(destination: Property, sourceIndex?: number, destinationIndex?: number)
-    {
-        destination.linkFrom(this, sourceIndex, destinationIndex);
-    }
-
-    linkFrom(source: Property, sourceIndex?: number, destinationIndex?: number)
-    {
-        if (!this.canLinkFrom(source, sourceIndex, destinationIndex)) {
-            throw new Error(`can't link from '${source.path}' to '${this.path}'`);
-        }
-
-        const link = new PropertyLink(source, this, sourceIndex, destinationIndex);
-        source.addOutLink(link);
-        this.addInLink(link);
-    }
-
-    unlinkTo(destination: Property, sourceIndex?: number, destinationIndex?: number)
-    {
-        destination.unlinkFrom(this, sourceIndex, destinationIndex);
-    }
-
-    unlinkFrom(source: Property, sourceIndex?: number, destinationIndex?: number): boolean
-    {
-        const link = this.inLinks.find(link =>
-            link.source === source
-            && link.sourceIndex === sourceIndex
-            && link.destinationIndex === destinationIndex
-        );
-
-        if (!link) {
-            return false;
-        }
-
-        source.removeOutLink(link);
-        this.removeInLink(link);
-
-        return true;
-    }
-
-    unlink()
-    {
-        const inLinks = this.inLinks.slice();
-        inLinks.forEach(link => {
-            link.source.removeOutLink(link);
-            this.removeInLink(link)
-        });
-
-        const outLinks = this.outLinks.slice();
-        outLinks.forEach(link => {
-            this.removeOutLink(link);
-            link.destination.removeInLink(link);
-        });
-
-        if (this.inLinks.length !== 0 || this.outLinks.length !== 0) {
-            throw new Error("fatal: leftover links");
-        }
-    }
-
-    addInLink(link: PropertyLink)
-    {
-        if(link.destination !== this) {
-            throw new Error("input link's destination must equal this");
-        }
-
-        this.inLinks.push(link);
-        this.requestSort();
-
-        this.emit<IPropertyLinkEvent>({
-            type: "link", add: true, remove: false, link
-        });
-    }
-
-    addOutLink(link: PropertyLink)
-    {
-        if(link.source !== this) {
-            throw new Error("output link's source must equal this");
-        }
-
-        this.outLinks.push(link);
-        this.requestSort();
-
-        // push value through added link
-        link.push();
-    }
-
-    removeInLink(link: PropertyLink)
-    {
-        const index = this.inLinks.indexOf(link);
-        if (index < 0) {
-            throw new Error("input link not found");
-        }
-
-        this.inLinks.splice(index, 1);
-        this.requestSort();
-
-        // if last link is removed and if object, reset to default (usually null) values
-        if (this.inLinks.length === 0 && this.type === "object") {
-            this.reset();
-        }
-
-        this.emit<IPropertyLinkEvent>({
-            type: "link", add: false, remove: true, link
-        });
-    }
-
-    removeOutLink(link: PropertyLink)
-    {
-        const index = this.outLinks.indexOf(link);
-        if (index < 0) {
-            throw new Error("output link not found");
-        }
-
-        this.outLinks.splice(index, 1);
-        this.requestSort();
-    }
-
-    canLinkTo(destination: Property, sourceIndex?: number, destinationIndex?: number): boolean
-    {
-        return destination.canLinkFrom(this, sourceIndex, destinationIndex);
-    }
-
-    canLinkFrom(source: Property, sourceIndex?: number, destinationIndex?: number): boolean
-    {
-        // can't link to an output property
-        if (this.isOutput()) {
-            return false;
-        }
-
-        const hasSrcIndex = sourceIndex >= 0;
-        const hasDstIndex = destinationIndex >= 0;
-
-        if (!source.isArray() && hasSrcIndex) {
-            throw new Error("non-array source property; can't link to element");
-        }
-        if (!this.isArray() && hasDstIndex) {
-            throw new Error("non-array destination property; can't link to element");
-        }
-
-        const srcIsArray = source.isArray() && !hasSrcIndex;
-        const dstIsArray = this.isArray() && !hasDstIndex;
-
-        if (srcIsArray !== dstIsArray) {
-            return false;
-        }
-        if (srcIsArray && source.elementCount !== this.elementCount) {
-            return false;
-        }
-
-        if (source.type === "object" && this.type === "object") {
-            if (!isSubclass(source.schema.objectType, this.schema.objectType)) {
-                return false;
-            }
-        }
-
-        return canConvert(source.type, this.type);
-    }
-
     reset()
     {
         let value;
@@ -422,7 +253,7 @@ export default class Property<T = any> extends Publisher
             value = this.clonePreset();
         }
 
-        // set changed flag and push to output links
+        // set changed flag and notify
         this.setValue(value);
     }
 
@@ -441,13 +272,6 @@ export default class Property<T = any> extends Publisher
         }
 
         this.changed = true;
-    }
-
-    requestSort()
-    {
-        if (this._group && this._group.linkable) {
-            this._group.linkable.requestSort();
-        }
     }
 
     setOptions(options: string[])
@@ -512,66 +336,66 @@ export default class Property<T = any> extends Publisher
         return value === preset;
     }
 
-    hasLinks()
+    /**
+     * Copies the source's value to this property now and each time the source is set, until
+     * [[unfollow]] or until this property is disposed. With an index, copies from or to that
+     * element of an array value; whole arrays are copied element by element.
+     */
+    follow(source: Property, sourceIndex?: number, destinationIndex?: number)
     {
-        return this.inLinks.length > 0 || this.outLinks.length > 0;
-    }
-
-    hasInLinks(index?: number)
-    {
-        const links = this.inLinks;
-
-        if (!(index >= 0)) {
-            return links.length > 0;
-        }
-
-        for (let i = 0, n = links.length; i < n; ++i) {
-            if (links[i].destinationIndex === index) {
-                return true;
+        const copy = () => {
+            const value = sourceIndex >= 0 ? source.value[sourceIndex] : source.value;
+            if (destinationIndex >= 0) {
+                this.value[destinationIndex] = value;
+                this.set();
             }
-        }
-
-        return false;
-    }
-
-    hasMainInLinks()
-    {
-        const links = this.inLinks;
-
-        for (let i = 0, n = links.length; i < n; ++i) {
-            if (!(links[i].destinationIndex >= 0)) {
-                return true;
+            else if (this.isArray()) {
+                for (let i = 0, n = this.elementCount; i < n; ++i) {
+                    this.value[i] = value[i];
+                }
+                this.set();
             }
-        }
-
-        return false;
-    }
-
-    hasOutLinks(index?: number)
-    {
-        const links = this.outLinks;
-
-        if (!(index >= 0)) {
-            return links.length > 0;
-        }
-
-        for (let i = 0, n = links.length; i < n; ++i) {
-            if (links[i].sourceIndex === index) {
-                return true;
+            else {
+                this.setValue(value);
             }
+        };
+
+        this._follows.push({ source, sourceIndex, destinationIndex, copy });
+        source.on("value", copy);
+        this._group?.linkable.requestSort();
+        copy();
+    }
+
+    unfollow(source: Property, sourceIndex?: number, destinationIndex?: number)
+    {
+        const index = this._follows.findIndex(f => f.source === source
+            && f.sourceIndex === sourceIndex && f.destinationIndex === destinationIndex);
+
+        if (index >= 0) {
+            source.off("value", this._follows[index].copy);
+            this._follows.splice(index, 1);
+            this._group?.linkable.requestSort();
         }
-
-        return false;
     }
 
-    inLinkCount()
-    {
-        return this.inLinks.length;
+    /** The properties this one follows. */
+    get sources(): Property[] {
+        return this._follows.map(f => f.source);
     }
 
-    outLinkCount()
+    unfollowAll()
     {
-        return this.outLinks.length;
+        if (this._follows.length > 0) {
+            this._follows.forEach(f => f.source.off("value", f.copy));
+            this._follows.length = 0;
+            this._group?.linkable.requestSort();
+        }
+    }
+
+    /** Whether the whole value, or with an index that element, follows another property. */
+    isFollowing(index?: number)
+    {
+        return this._follows.some(f => f.destinationIndex === (index >= 0 ? index : undefined));
     }
 
     /**

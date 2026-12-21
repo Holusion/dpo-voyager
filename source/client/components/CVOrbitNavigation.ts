@@ -230,10 +230,10 @@ export default class CVOrbitNavigation extends CObject3D
                 if (ins.lightsFollowCamera.value) {
                     lightTransform.ins.order.setValue(ERotationOrder.ZXY);
                     lightTransform.ins.rotation.reset();
-                    lightTransform.ins.rotation.linkFrom(orbit, 1, 1);
+                    lightTransform.ins.rotation.follow(orbit, 1, 1);
                 }
                 else {
-                    lightTransform.ins.rotation.unlinkFrom(orbit, 1, 1);
+                    lightTransform.ins.rotation.unfollow(orbit, 1, 1);
                     lightTransform.ins.rotation.reset();
                 }
             }

@@ -121,7 +121,7 @@ export default class PropertyField extends CustomElement
             classList.remove("ff-input");
         }
 
-        const isLinked = isInput ? property.hasInLinks(this.index) : property.hasOutLinks(this.index);
+        const isLinked = isInput && property.isFollowing(this.index);
         isLinked ? classList.add("ff-linked") : classList.remove("ff-linked");
         schema.event ? classList.add("ff-event") : classList.remove("ff-event");
         schema.options ? classList.add("ff-option") : classList.remove("ff-option");

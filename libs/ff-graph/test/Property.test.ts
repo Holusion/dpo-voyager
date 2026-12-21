@@ -112,74 +112,76 @@ export default function() {
             assert.strictEqual(property.value.format("YYYY-MM-DDTHH:mm:ss"), "2026-11-09T14:30:00");
         });
 
-        test("linking/simple", function() {
-            assert.isTrue(comp0.outs.num0.canLinkTo(comp1.ins.num0));
-            comp0.outs.num0.linkTo(comp1.ins.num0);
+        test("follow/simple", function() {
+            comp1.ins.num0.follow(comp0.outs.num0);
             comp0.outs.num0.setValue(13);
             assert.strictEqual(comp1.ins.num0.value, 13);
 
-            assert.isTrue(comp0.outs.vec3.canLinkTo(comp1.ins.vec3));
-            comp0.outs.vec3.linkTo(comp1.ins.vec3);
+            comp1.ins.vec3.follow(comp0.outs.vec3);
             comp0.outs.vec3.value = [ 21, 22, 23 ];
             comp0.outs.vec3.set();
             assert.deepStrictEqual(comp1.ins.vec3.value, [ 21, 22, 23 ]);
+            assert.notStrictEqual(comp1.ins.vec3.value, comp0.outs.vec3.value, "arrays are copied");
 
-            assert.isTrue(comp0.outs.str1.canLinkTo(comp1.ins.str0));
-            assert.strictEqual(comp0.outs.str1.value, "Hello");
             assert.strictEqual(comp1.ins.str0.value, "");
-            comp0.outs.str1.linkTo(comp1.ins.str0);
-            assert.strictEqual(comp1.ins.str0.value, "Hello");
+            comp1.ins.str0.follow(comp0.outs.str1);
+            assert.strictEqual(comp1.ins.str0.value, "Hello", "copies the value at once");
             comp0.outs.str1.setValue("World");
             assert.strictEqual(comp1.ins.str0.value, "World");
+            assert.isTrue(comp1.ins.str0.isFollowing());
 
-            comp0.unlinkAllProperties();
-            comp1.unlinkAllProperties();
+            comp1.ins.str0.unfollow(comp0.outs.str1);
+            comp0.outs.str1.setValue("Again");
+            assert.strictEqual(comp1.ins.str0.value, "World");
+            assert.isFalse(comp1.ins.str0.isFollowing());
         });
 
-        test("linking/conversion", function() {
-            assert.isTrue(comp0.outs.strVec2.canLinkTo(comp1.ins.vec2));
-            comp0.outs.strVec2.linkTo(comp1.ins.vec2);
-            comp0.outs.strVec2.setValue([ "11.1", "22.2" ]);
-            assert.deepStrictEqual(comp1.ins.vec2.value, [ 11.1, 22.2 ]);
-        });
-
-        test("linking/elements", function() {
-            assert.isTrue(comp0.outs.vec4.canLinkTo(comp1.ins.num0, 1, undefined));
-            comp0.outs.vec4.linkTo(comp1.ins.num0, 1, undefined);
-            comp1.ins.num0.value = 121;
-            assert.strictEqual(comp1.ins.num0.value, 121);
+        test("follow/elements", function() {
+            comp1.ins.num0.follow(comp0.outs.vec4, 1, undefined);
             comp0.outs.vec4.setValue([ 123, 234, 345, 456 ]);
             assert.strictEqual(comp1.ins.num0.value, 234);
 
             assert.deepStrictEqual(comp1.ins.vec4.value, [ 1, 2, 3, 4 ]);
-            assert.isTrue(comp0.outs.num0.canLinkTo(comp1.ins.vec4, undefined, 2));
-            comp0.outs.num0.linkTo(comp1.ins.vec4, undefined, 2);
+            comp1.ins.vec4.follow(comp0.outs.num0, undefined, 2);
             assert.deepStrictEqual(comp1.ins.vec4.value, [ 1, 2, 13, 4 ]);
             comp0.outs.num0.value = 789;
             comp0.outs.num0.set();
             assert.deepStrictEqual(comp1.ins.vec4.value, [ 1, 2, 789, 4 ]);
+            assert.isTrue(comp1.ins.vec4.isFollowing(2));
+            assert.isFalse(comp1.ins.vec4.isFollowing(1));
+            assert.isFalse(comp1.ins.vec4.isFollowing());
         });
 
-        test("linking/sort", function() {
+        test("follow/sort", function() {
             const system = new System();
             system.registry.add(TestComponent);
 
             const node = system.graph.createNode("Test");
-            const comps = new Array(10).fill(null).map(el => {
-                return node.createComponent(TestComponent);
-            });
+            const comps = new Array(10).fill(null).map(() => node.createComponent(TestComponent));
             const indices = [ 5, 7, 1, 0, 6, 9, 4, 8, 2, 3 ];
             for (let i = 1; i < indices.length; ++i) {
-                const c0 = comps[indices[i - 1]];
-                const c1 = comps[indices[i]];
-                c0.outs.num0.linkTo(c1.ins.num0);
+                comps[indices[i]].ins.num0.follow(comps[indices[i - 1]].outs.num0);
             }
             system.graph.sort();
             const sorted = system.graph["_sortedList"];
             assert.equal(sorted.length, comps.length, "arrays have same length");
             for (let i = 0; i < comps.length; ++i) {
-                assert.equal(comps[indices[i]], sorted[i], "correct sort order");
+                assert.equal(comps[indices[i]], sorted[i], "followed components come first");
             }
+        });
+
+        test("follow/dispose", function() {
+            const system = new System();
+            system.registry.add(TestComponent);
+            const node = system.graph.createNode("Test");
+            const c0 = node.createComponent(TestComponent);
+            const c1 = node.createComponent(TestComponent);
+            c1.ins.num0.follow(c0.outs.num0);
+            c0.outs.num0.setValue(3);
+            assert.strictEqual(c1.ins.num0.value, 3);
+            c1.dispose();
+            c0.outs.num0.setValue(5);
+            assert.strictEqual(c1.ins.num0.value, 3, "a disposed property stops following");
         });
     });
 };

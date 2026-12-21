@@ -65,7 +65,7 @@ export default class PropertyView extends CustomElement
         const property = this.property;
         const schema = property.schema;
         const label = this.label !== undefined ? this.label : property.path.split(".").pop();
-        let linked = this.property.hasMainInLinks();
+        let linked = this.property.isFollowing();
         let disabled = this.disabled || linked;
         if(property.isArray() && property.type !== "number"){
             console.error("Unsupported property : ", property);
@@ -77,7 +77,7 @@ export default class PropertyView extends CustomElement
             let fields = [];
             for (let i = 0; i < property.elementCount; ++i) {
                 
-                let index_disabled = disabled || this.property.hasInLinks(i);
+                let index_disabled = disabled || this.property.isFollowing(i);
                 const fieldLabel = property.schema.labels?.[i] ?? _defaultLabels[i];
                 fields.push(html`<sv-property-number aria-disabled=${index_disabled} name=${fieldLabel} .index=${i} .property=${property}></sv-property-number>`);
             }

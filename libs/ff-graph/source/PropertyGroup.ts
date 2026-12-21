@@ -28,7 +28,7 @@ export interface ILinkable
     /** Set of output properties. */
     readonly outs: PropertyGroup;
 
-    /** Called after property links have been added or removed. */
+    /** Called after a property starts or stops following another. */
     requestSort: () => void;
 }
 
@@ -71,7 +71,7 @@ export default class PropertyGroup extends Publisher
 
     dispose()
     {
-        this.unlinkAllProperties();
+        this.properties.forEach(property => property.unfollowAll());
     }
 
     isInputGroup()
@@ -156,10 +156,6 @@ export default class PropertyGroup extends Publisher
         if (property.group !== this) {
             throw new Error("can't remove, property not in this group");
         }
-        if (property.hasLinks()) {
-            throw new Error("can't remove, property has links");
-        }
-
         if (this[property.key] !== property) {
             throw new Error(`property key '${property.key}' not found in group`);
         }
@@ -242,9 +238,5 @@ export default class PropertyGroup extends Publisher
         );
     }
 
-    unlinkAllProperties()
-    {
-        this.properties.forEach(property => property.unlink());
-    }
 
 }

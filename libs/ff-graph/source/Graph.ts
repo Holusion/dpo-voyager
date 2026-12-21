@@ -8,7 +8,6 @@
 import uniqueId from "@ff/core/uniqueId";
 import Publisher from "@ff/core/Publisher";
 
-import LinkableSorter from "./LinkableSorter";
 import Component, { ComponentOrType, IUpdateContext } from "./Component";
 import Node, { NodeOrType } from "./Node";
 import System from "./System";
@@ -35,7 +34,6 @@ export default class Graph extends Publisher
     /** Collection of all components in this graph. */
     readonly components = new ObjectRegistry<Component>(Component);
 
-    private _sorter = new LinkableSorter();
     private _sortRequested = true;
     private _sortedList: Readonly<Component[]> = null;
     private _tockList: Component[] = [];
@@ -225,7 +223,7 @@ export default class Graph extends Publisher
             this.sort();
         }
 
-        // call update on components in topological sort order
+        // call update on components, newest first
         const components = this._sortedList;
         let updated = false;
 
@@ -294,23 +292,37 @@ export default class Graph extends Publisher
         }
     }
 
-    /**
-     * Requests a topological sort of the list of components based on how they are interlinked.
-     * The sort is executed before the next update.
-     */
+    /** Sorts the components again before the next update. */
     requestSort()
     {
         this._sortRequested = true;
     }
 
+    /**
+     * Orders components so that a component updates after the components whose properties it follows;
+     * otherwise newest first.
+     */
     sort()
     {
-        this._sortedList = this._sorter.sort(this.components.getArray()) as Component[];
+        const components = this.components.getArray();
+        const followers = new Map<Component, Component[]>();
+        components.forEach(component => component.ins.properties.concat(component.outs.properties)
+            .forEach(property => property.sources.forEach(source => {
+                const sourceComponent = source.group.linkable as Component;
+                followers.set(sourceComponent, [ ...(followers.get(sourceComponent) || []), component ]);
+            })));
 
-        if (ENV_DEVELOPMENT) {
-            console.log("Graph.sort - sorted %s components", this._sortedList.length);
-            //this._sortedList.forEach((comp, index) => console.log("#%s - %s (node: %s)", index, comp.displayName, comp.node.displayName));
-        }
+        const sorted: Component[] = [];
+        const visited = new Set<Component>();
+        const visit = (component: Component) => {
+            if (!visited.has(component)) {
+                visited.add(component);
+                (followers.get(component) || []).forEach(visit);
+                sorted.unshift(component);
+            }
+        };
+        components.forEach(visit);
+        this._sortedList = sorted;
     }
 
     /**

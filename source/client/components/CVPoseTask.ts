@@ -237,13 +237,13 @@ export default class CVPoseTask extends CVTask
     protected onActiveNode(previous: NVNode, next: NVNode)
     {
         if (this.activeModel) {
-            this.ins.modelUpdated.unlinkFrom(this.activeModel.outs.updated);
+            this.ins.modelUpdated.unfollow(this.activeModel.outs.updated);
         }
 
         this.activeModel = next && next.model;
 
         if (this.activeModel) {
-            this.ins.modelUpdated.linkFrom(this.activeModel.outs.updated);
+            this.ins.modelUpdated.follow(this.activeModel.outs.updated);
             this.ins.modelUpdated.set();
 
             this.selection.selectComponent(this.activeModel);

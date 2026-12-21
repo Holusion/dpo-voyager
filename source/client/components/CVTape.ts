@@ -146,8 +146,8 @@ export default class CVTape extends CObject3D
         super.create();
 
         const scene = this.getGraphComponent(CVScene);
-        this.ins.boundingBox.linkFrom(scene.outs.boundingBox);
-        this.ins.globalUnits.linkFrom(scene.ins.units);
+        this.ins.boundingBox.follow(scene.outs.boundingBox);
+        this.ins.globalUnits.follow(scene.ins.units);
     }
 
     dispose()

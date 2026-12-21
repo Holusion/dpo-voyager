@@ -60,11 +60,11 @@ export default class CVEnvironmentLight extends CVLight(CLight, "environment", _
     {
         super.create();
 
-        // link inputs with environment
+        // the environment follows these inputs
         this.environment = this.getGraphComponent(CVEnvironment);
         const envIns = this.environment.ins;
-        envIns.intensity.linkFrom(this.ins.intensity);
-        envIns.enabled.linkFrom(this.ins.enabled);
+        envIns.intensity.follow(this.ins.intensity);
+        envIns.enabled.follow(this.ins.enabled);
 
         this.node.name = "Environment";
         this.ins.name.setValue("Environment");

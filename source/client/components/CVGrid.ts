@@ -116,13 +116,13 @@ export default class CVGrid extends CObject3D
     activate()
     {
         const scene = this.getGraphComponent(CVScene);
-        scene.outs.boundingBox.linkTo(this.ins.boundingBox);
+        this.ins.boundingBox.follow(scene.outs.boundingBox);
     }
 
     deactivate(): void
     {
         const scene = this.getGraphComponent(CVScene);
-        scene.outs.boundingBox.unlinkTo(this.ins.boundingBox);
+        this.ins.boundingBox.unfollow(scene.outs.boundingBox);
     }
 
     update(): boolean

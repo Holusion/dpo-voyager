@@ -322,9 +322,9 @@ export default class CVModel2 extends CObject3D
     {
         super.create();
 
-        // link units with annotation view
+        // the annotation view follows the model units
         const av = this.node.createComponent(CVAnnotationView);
-        av.ins.unitScale.linkFrom(this.outs.unitScale);
+        av.ins.unitScale.follow(this.outs.unitScale);
 
     }
 
