@@ -1,0 +1,10 @@
+{
+    // The libs are built as part of the client (see source/client/webpack.config.js); this file lets editors
+    // and `tsc -p libs` check them with the client's settings.
+    "extends": "../source/client/tsconfig.json",
+    "compilerOptions": {
+        "noEmit": true,
+        "baseUrl": "../source/client"
+    },
+    "include": [ "*/source/**/*", "../source/client/global.d.ts" ]
+}

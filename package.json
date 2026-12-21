@@ -11,7 +11,7 @@
         "build-prod": "cd source/client; webpack --mode=production --env=app=all; cd ../..",
         "build-prod-local": "cd source/client; webpack --mode=production --env=app=all --local=true; cd ../..",
         "build-server": "tsc -p source/server",
-        "build-libs": "tsc -b libs",
+        "check-libs": "tsc -p libs",
         "docs": "cd docs && jekyll build",
         "doc": "typedoc --name \"Smithsonian Voyager\" --exclude \"**/node_modules/**\" --ignoreCompilerErrors --mode file --target ES6 --theme minimal --out doc/ source/",
         "test": "mocha \"libs/*/test/test.ts\" \"source/test/**/*.test.ts\"",
@@ -24,9 +24,7 @@
     "nodemonConfig": {
         "delay": 1000,
         "watch": [
-            "services/server/bin",
-            "node_modules/@ff/core",
-            "node_modules/@ff/server"
+            "services/server/bin"
         ],
         "ignore": [
             "**/files/**",
