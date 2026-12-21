@@ -338,26 +338,6 @@ export default class CTweenMachine extends Component
         this._startTime = 0;
     }
 
-    stateToJSON(): IMachineState
-    {
-        const json: IMachineState = {};
-
-        const targets = this.targets;
-        if (targets.length > 0) {
-            json.targets = targets.map(target => ({
-                id: target.property.group.linkable.id,
-                key: target.property.key
-            }));
-        }
-
-        const keys = Object.keys(this.states);
-        if (keys.length > 0) {
-            json.states = keys.map(key => this.states[key]);
-        }
-
-        return json;
-    }
-
     getTargetProperties() {
         return this.targets.map(target => target.property);
     }

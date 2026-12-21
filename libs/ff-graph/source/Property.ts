@@ -257,23 +257,6 @@ export default class Property<T = any> extends Publisher
         this.setValue(value);
     }
 
-    setMultiChannelCount(count: number)
-    {
-        if (!this.isMulti()) {
-            throw new Error("can't set multi channel count on non-multi property");
-        }
-
-        const multiArray: T[] = this.value as any;
-        const currentCount = multiArray.length;
-        multiArray.length = count;
-
-        for (let i = currentCount; i < count; ++i) {
-            multiArray[i] = this.clonePreset();
-        }
-
-        this.changed = true;
-    }
-
     setOptions(options: string[])
     {
         if (!this.schema.options) {
@@ -296,11 +279,6 @@ export default class Property<T = any> extends Publisher
     isInput(): boolean
     {
         return this._group && this._group === this._group.linkable.ins;
-    }
-
-    isOutput(): boolean
-    {
-        return this._group && this._group === this._group.linkable.outs;
     }
 
     isArray(): boolean

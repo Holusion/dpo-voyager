@@ -9,7 +9,6 @@ import { Dictionary } from "@ff/core/types";
 import Publisher, { ITypedEvent } from "@ff/core/Publisher";
 
 import Property, { IPropertySchema, PropertiesFromTemplates } from "./Property";
-import uniqueId from "@ff/core/uniqueId";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -65,10 +64,6 @@ export default class PropertyGroup extends Publisher
         this.properties = [];
     }
 
-    get customProperties() {
-        return this.properties.filter(property => property.custom);
-    }
-
     dispose()
     {
         this.properties.forEach(property => property.unfollowAll());
@@ -77,11 +72,6 @@ export default class PropertyGroup extends Publisher
     isInputGroup()
     {
         return this === this.linkable.ins;
-    }
-
-    isOutputGroup()
-    {
-        return this === this.linkable.outs;
     }
 
     /**
@@ -105,19 +95,6 @@ export default class PropertyGroup extends Publisher
         const property = new Property(path, schema);
         this.addProperty(property, key, index);
         return property;
-    }
-
-    createCustomProperty(path: string, schema: IPropertySchema, index?: number)
-    {
-        const property = new Property(path, schema, /* custom */ true);
-        this.addCustomProperty(property, index);
-        return property;
-    }
-
-    addCustomProperty(property: Property, index?: number)
-    {
-        const key = uniqueId(5);
-        this.addProperty(property, key, index);
     }
 
     addProperty(property: Property, key: string, index?: number)
@@ -185,39 +162,6 @@ export default class PropertyGroup extends Publisher
         }
 
         return property;
-    }
-
-    getKeys(includeObjects: boolean = false)
-    {
-        const keys: string[] = [];
-        this.properties.forEach(property => {
-            if (includeObjects || property.type !== "object") {
-                keys.push(property.key)
-            }
-        });
-        return keys;
-    }
-
-    getValues(includeObjects: boolean = false)
-    {
-        const values: any[] = [];
-        this.properties.map(property => {
-            if (includeObjects || property.type !== "object") {
-                values.push(property.value)
-            }
-        });
-        return values;
-    }
-
-    cloneValues(includeObjects: boolean = false)
-    {
-        const values: any[] = [];
-        this.properties.map(property => {
-            if (includeObjects || property.type !== "object") {
-                values.push(property.cloneValue())
-            }
-        });
-        return values;
     }
 
     setValues(values: Dictionary<any>)

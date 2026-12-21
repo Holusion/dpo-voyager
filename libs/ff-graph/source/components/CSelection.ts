@@ -5,7 +5,6 @@
  * License: MIT
  */
 
-import { ITypedEvent } from "@ff/core/Publisher";
 import ObjectRegistry from "@ff/core/ObjectRegistry";
 
 import { types } from "../propertyTypes";
@@ -47,17 +46,9 @@ export default class CSelection extends Component
     getSelectedNode<T extends Node = Node>(nodeOrClass?: NodeOrType<T>) {
         return this.selectedNodes.get(nodeOrClass, true);
     }
-    getSelectedNodes<T extends Node = Node>(nodeOrClass?: NodeOrType<T>) {
-        return this.selectedNodes.getArray(nodeOrClass);
-    }
-
     getSelectedComponent<T extends Component = Component>(componentOrClass?: ComponentOrType<T>) {
         return this.selectedComponents.get(componentOrClass, true);
     }
-    getSelectedComponents<T extends Component = Component>(componentOrClass?: ComponentOrType<T>) {
-        return this.selectedComponents.getArray(componentOrClass);
-    }
-
     constructor(node: Node, id: string)
     {
         super(node, id);

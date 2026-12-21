@@ -6,11 +6,10 @@
  */
 
 import uniqueId from "@ff/core/uniqueId";
-import { Dictionary, TypeOf } from "@ff/core/types";
+import { TypeOf } from "@ff/core/types";
 import Publisher, { ITypedEvent } from "@ff/core/Publisher";
 import ObjectRegistry, { IObjectEvent } from "@ff/core/ObjectRegistry";
 
-import { ILinkable } from "./PropertyGroup";
 import Component, { ComponentOrType, IComponentEvent } from "./Component";
 import Graph from "./Graph";
 
@@ -108,10 +107,6 @@ export default class Node extends Publisher
         return typeName === "Node" ? typeName : typeName.substr(1);
     }
 
-    get isLocked() {
-        return this._isLocked;
-    }
-
     get text() {
         return (this.constructor as typeof Component).text;
     }
@@ -187,14 +182,6 @@ export default class Node extends Publisher
         return this.components.getArray(componentOrType);
     }
 
-    getComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.components.getByTag(tag);
-    }
-
-    getOrCreateComponent<T extends Component = Component>(componentOrType: ComponentOrType<T>) {
-        return this.components.get(componentOrType, true) || this.createComponent(componentOrType);
-    }
-
     hasComponent(componentOrType: ComponentOrType) {
         return this.components.has(componentOrType);
     }
@@ -207,28 +194,8 @@ export default class Node extends Publisher
         return this.graph.components.getArray(componentOrType);
     }
 
-    getGraphComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.graph.components.getByTag(tag);
-    }
-
-    hasGraphComponent(componentOrType: ComponentOrType) {
-        return this.graph.components.has(componentOrType);
-    }
-
     getMainComponent<T extends Component = Component>(componentOrType?: ComponentOrType<T>, nothrow: boolean = false) {
         return this.graph.system.graph.components.get(componentOrType, nothrow);
-    }
-
-    getMainComponents<T extends Component = Component>(componentOrType?: ComponentOrType<T>) {
-        return this.graph.system.graph.components.getArray(componentOrType);
-    }
-
-    getMainComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.graph.system.graph.components.getByTag(tag);
-    }
-
-    hasMainComponent(componentOrType: ComponentOrType) {
-        return this.graph.system.graph.components.has(componentOrType);
     }
 
     getSystemComponent<T extends Component = Component>(componentOrType?: ComponentOrType<T>, nothrow: boolean = false) {
@@ -239,68 +206,12 @@ export default class Node extends Publisher
         return this.graph.system.components.getArray(componentOrType);
     }
 
-    getSystemComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.graph.system.components.getByTag(tag);
-    }
-
-    hasSystemComponent(componentOrType: ComponentOrType) {
-        return this.graph.system.components.has(componentOrType);
-    }
-
     getComponentById(id: string): Component | null {
         return this.graph.system.components.getById(id);
     }
 
-    getNode<T extends Node = Node>(nodeOrType?: NodeOrType<T>, nothrow: boolean = false) {
-        return this.graph.nodes.get(nodeOrType, nothrow);
-    }
-
     getNodes<T extends Node = Node>(nodeOrType?: NodeOrType<T>) {
         return this.graph.nodes.getArray(nodeOrType);
-    }
-
-    getNodesByTag<T extends Node = Node>(tag: string) {
-        return this.graph.nodes.getByTag(tag);
-    }
-
-    hasNode(nodeOrType: NodeOrType) {
-        return this.graph.nodes.has(nodeOrType);
-    }
-
-    getMainNode<T extends Node = Node>(nodeOrType?: NodeOrType<T>, nothrow: boolean = false) {
-        return this.graph.system.graph.nodes.get(nodeOrType, nothrow);
-    }
-
-    getMainNodes<T extends Node = Node>(nodeOrType?: NodeOrType<T>) {
-        return this.graph.system.graph.nodes.getArray(nodeOrType);
-    }
-
-    getMainNodesByTag<T extends Node = Node>(tag: string) {
-        return this.graph.system.graph.nodes.getByTag(tag);
-    }
-
-    hasMainNode(nodeOrType: NodeOrType) {
-        return this.graph.system.graph.nodes.has(nodeOrType);
-    }
-
-    getSystemNode<T extends Node = Node>(nodeOrType?: NodeOrType<T>, nothrow: boolean = false) {
-        return this.graph.system.nodes.get(nodeOrType, nothrow);
-    }
-
-    getSystemNodes<T extends Node = Node>(nodeOrType?: NodeOrType<T>) {
-        return this.graph.system.nodes.getArray(nodeOrType);
-    }
-
-    getSystemNodesByTag<T extends Node = Node>(tag: string) {
-        return this.graph.system.nodes.getByTag(tag);
-    }
-
-    hasSystemNode(nodeOrType: NodeOrType) {
-        return this.graph.system.nodes.has(nodeOrType);
-    }
-
-    getNodeById(id: string): Node | null {
-        return this.graph.system.nodes.getById(id);
     }
 
     lock()

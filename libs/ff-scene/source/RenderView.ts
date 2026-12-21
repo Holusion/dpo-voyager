@@ -224,11 +224,6 @@ export default class RenderView extends Publisher implements IManip
         viewports.length = count;
     }
 
-    getViewportCount()
-    {
-        return this.viewports.length;
-    }
-
     onPointer(event: IPointerEvent)
     {
         const system = this.system;

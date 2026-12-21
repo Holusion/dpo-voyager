@@ -5,7 +5,7 @@
  * License: MIT
  */
 
-import Component, { ITypedEvent, types } from "../Component";
+import Component, { ITypedEvent } from "../Component";
 import Node, { NodeOrType } from "../Node";
 
 import CSelection, { INodeEvent, IComponentEvent } from "./CSelection";

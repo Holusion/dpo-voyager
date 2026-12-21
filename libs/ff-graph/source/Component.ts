@@ -9,10 +9,9 @@ import { Dictionary, TypeOf } from "@ff/core/types";
 import Publisher, { ITypedEvent } from "@ff/core/Publisher";
 import { IObjectEvent } from "@ff/core/ObjectRegistry";
 
-import Property, { types, IPropertySchema, IPropertyTemplate, PropertiesFromTemplates } from "./Property";
+import { types, IPropertyTemplate, PropertiesFromTemplates } from "./Property";
 import PropertyGroup, { ILinkable } from "./PropertyGroup";
 import ComponentTracker from "./ComponentTracker";
-import ComponentReference from "./ComponentReference";
 import Node, { NodeOrType } from "./Node";
 import System from "./System";
 
@@ -294,17 +293,9 @@ export default class Component extends Publisher implements ILinkable
         return this.node.components.getArray(componentOrType);
     }
 
-    getComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.node.components.getByTag(tag);
-    }
-
     createComponent<T extends Component = Component>(componentOrType: ComponentOrType<T>)
     {
         return this.node.createComponent(componentOrType);
-    }
-
-    getOrCreateComponent<T extends Component = Component>(componentOrType: ComponentOrType<T>) {
-        return this.node.components.get(componentOrType, true) || this.node.createComponent(componentOrType);
     }
 
     hasComponent(componentOrType: ComponentOrType) {
@@ -319,28 +310,8 @@ export default class Component extends Publisher implements ILinkable
         return this.node.graph.components.getArray(componentOrType);
     }
 
-    getGraphComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.node.graph.components.getByTag(tag);
-    }
-
-    hasGraphComponent(componentOrType: ComponentOrType) {
-        return this.node.graph.components.has(componentOrType);
-    }
-
     getMainComponent<T extends Component = Component>(componentOrType?: ComponentOrType<T>, nothrow: boolean = false) {
         return this.node.system.graph.components.get(componentOrType, nothrow);
-    }
-
-    getMainComponents<T extends Component = Component>(componentOrType?: ComponentOrType<T>) {
-        return this.node.system.graph.components.getArray(componentOrType);
-    }
-
-    getMainComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.node.system.graph.components.getByTag(tag);
-    }
-
-    hasMainComponent(componentOrType: ComponentOrType) {
-        return this.node.system.graph.components.has(componentOrType);
     }
 
     getSystemComponent<T extends Component = Component>(componentOrType?: ComponentOrType<T>, nothrow: boolean = false) {
@@ -351,68 +322,12 @@ export default class Component extends Publisher implements ILinkable
         return this.node.system.components.getArray(componentOrType);
     }
 
-    getSystemComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.node.system.components.getByTag(tag);
-    }
-
-    hasSystemComponent(componentOrType: ComponentOrType) {
-        return this.node.system.components.has(componentOrType);
-    }
-
     getComponentById(id: string): Component | null {
         return this.node.system.components.getById(id);
     }
 
-    getNode<T extends Node = Node>(nodeOrType?: NodeOrType<T>, nothrow: boolean = false) {
-        return this.node.graph.nodes.get(nodeOrType, nothrow);
-    }
-
     getNodes<T extends Node = Node>(nodeOrType?: NodeOrType<T>) {
         return this.node.graph.nodes.getArray(nodeOrType);
-    }
-
-    getNodesByTag<T extends Node = Node>(tag: string) {
-        return this.node.graph.nodes.getByTag(tag);
-    }
-
-    hasNode(nodeOrType: NodeOrType) {
-        return this.node.graph.nodes.has(nodeOrType);
-    }
-
-    getMainNode<T extends Node = Node>(nodeOrType?: NodeOrType<T>, nothrow: boolean = false) {
-        return this.node.system.graph.nodes.get(nodeOrType, nothrow);
-    }
-
-    getMainNodes<T extends Node = Node>(nodeOrType?: NodeOrType<T>) {
-        return this.node.system.graph.nodes.getArray(nodeOrType);
-    }
-
-    getMainNodesByTag<T extends Node = Node>(tag: string) {
-        return this.node.system.graph.nodes.getByTag(tag);
-    }
-
-    hasMainNode(nodeOrType: NodeOrType) {
-        return this.node.system.graph.nodes.has(nodeOrType);
-    }
-
-    getSystemNode<T extends Node = Node>(nodeOrType?: NodeOrType<T>, nothrow: boolean = false) {
-        return this.node.system.nodes.get(nodeOrType, nothrow);
-    }
-
-    getSystemNodes<T extends Node = Node>(nodeOrType?: NodeOrType<T>) {
-        return this.node.system.nodes.getArray(nodeOrType);
-    }
-
-    getSystemNodesByTag<T extends Node = Node>(tag: string) {
-        return this.node.system.nodes.getByTag(tag);
-    }
-
-    hasSystemNode(nodeOrType: NodeOrType) {
-        return this.node.system.nodes.has(nodeOrType);
-    }
-
-    getNodeById(id: string): Node | null {
-        return this.node.system.nodes.getById(id);
     }
 
     activate()
@@ -518,16 +433,6 @@ export default class Component extends Publisher implements ILinkable
     }
 
     /**
-     * Returns a weak reference to a component.
-     * The reference is set to null after the linked component is removed.
-     * @param componentOrType The type of component this reference accepts, or the component to link.
-     */
-    referenceComponent<T extends Component>(componentOrType: ComponentOrType<T>): ComponentReference<T>
-    {
-        return new ComponentReference<T>(this.system, componentOrType);
-    }
-
-    /**
      * Returns a text representation of the component.
      * @returns {string}
      */
@@ -541,27 +446,6 @@ export default class Component extends Publisher implements ILinkable
         console.log(indent + `%cComponent '${this.typeName}' (${this.displayName})`, "color: green");
         this.ins.properties.forEach(prop => prop.dump(indent + "  IN  "));
         this.outs.properties.forEach(prop => prop.dump(indent + "  OUT "));
-    }
-
-    addCustomInput(path: string, schema: IPropertySchema, index?: number): Property
-    {
-        this.changed = true;
-        return this.ins.createCustomProperty(path, schema, index);
-    }
-
-    allowCustomInput(schema: IPropertySchema): boolean
-    {
-        return false;
-    }
-
-    addCustomOutput(path: string, schema: IPropertySchema, index?: number): Property
-    {
-        return this.outs.createCustomProperty(path, schema, index);
-    }
-
-    allowCustomOutput(schema: IPropertySchema): boolean
-    {
-        return false;
     }
 
      /**

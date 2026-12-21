@@ -111,9 +111,6 @@ export default class CRenderer extends Component
         }
     }
 
-    get activeSceneGraph() {
-        return this._activeSceneComponent ? this._activeSceneComponent.graph : null;
-    }
     get activeScene() {
         return this._activeSceneComponent ? this._activeSceneComponent.scene : null;
     }
@@ -208,13 +205,6 @@ export default class CRenderer extends Component
         if (ENV_DEVELOPMENT) {
             console.log("RenderSystem.detachView - total views: %s", this.views.length);
         }
-    }
-
-    logInfo()
-    {
-        this.views.forEach(view => {
-            console.log(view.renderer.info);
-        });
     }
 
     protected onPulse(event: IPulseEvent)

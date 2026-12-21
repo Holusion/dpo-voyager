@@ -45,60 +45,12 @@ export default class System extends Publisher
         return this.components.getArray(componentOrType);
     }
 
-    getComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.components.getByTag(tag);
-    }
-
-    hasComponents(componentOrType: ComponentOrType) {
-        return this.components.has(componentOrType);
-    }
-
     getMainComponent<T extends Component = Component>(componentOrType?: ComponentOrType<T>, nothrow: boolean = false) {
         return this.graph.components.get(componentOrType, nothrow);
     }
 
-    getMainComponents<T extends Component = Component>(componentOrType?: ComponentOrType<T>) {
-        return this.graph.components.getArray(componentOrType);
-    }
-
-    getMainComponentsByTag<T extends Component = Component>(tag: string) {
-        return this.graph.components.getByTag(tag);
-    }
-
-    hasMainComponents(componentOrType: ComponentOrType) {
-        return this.graph.components.has(componentOrType);
-    }
-
-    getNode<T extends Node = Node>(nodeOrType?: NodeOrType<T>, nothrow: boolean = false) {
-        return this.nodes.get(nodeOrType, nothrow);
-    }
-
     getNodes<T extends Node = Node>(nodeOrType?: NodeOrType<T>) {
         return this.nodes.getArray(nodeOrType);
-    }
-
-    getNodesByTag<T extends Node = Node>(tag: string) {
-        return this.nodes.getByTag(tag);
-    }
-
-    hasNodes(nodeOrType: NodeOrType) {
-        return this.nodes.has(nodeOrType);
-    }
-
-    getMainNode<T extends Node = Node>(nodeOrType?: NodeOrType<T>, nothrow: boolean = false) {
-        return this.graph.nodes.get(nodeOrType, nothrow);
-    }
-
-    getMainNodes<T extends Node = Node>(nodeOrType?: NodeOrType<T>) {
-        return this.graph.nodes.getArray(nodeOrType);
-    }
-
-    getMainNodesByTag<T extends Node = Node>(tag: string) {
-        return this.graph.nodes.getByTag(tag);
-    }
-
-    hasMainNodes(nodeOrType: NodeOrType) {
-        return this.graph.nodes.has(nodeOrType);
     }
 
     findNodeByName<T extends Node = Node>(name: string, nodeOrType?: NodeOrType<T>): T | undefined
