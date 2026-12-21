@@ -13,7 +13,6 @@ import Component, { ComponentOrType, IUpdateContext } from "./Component";
 import Node, { NodeOrType } from "./Node";
 import System from "./System";
 
-import CHierarchy from "./components/CHierarchy";
 import ObjectRegistry from "@ff/core/ObjectRegistry";
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -381,21 +380,6 @@ export default class Graph extends Publisher
         return undefined;
     }
 
-    findRootNodes<T extends Node = Node>(nodeOrType?: NodeOrType<T>): T[]
-    {
-        const nodes = this.nodes.getArray(nodeOrType);
-        const result = [];
-
-        for (let i = 0, n = nodes.length; i < n; ++i) {
-            const hierarchy = nodes[i].components.get<CHierarchy>("CHierarchy", true);
-            if (!hierarchy || !hierarchy.parent) {
-                result.push(nodes[i]);
-            }
-        }
-
-        return result;
-    }
-
     /**
      * Returns a text representation of the graph.
      * @param verbose
@@ -412,13 +396,6 @@ export default class Graph extends Publisher
         }
 
         return text;
-    }
-
-    dump(indent = "")
-    {
-        console.log(indent + "%cGraph", "color: red");
-        const roots = this.findRootNodes();
-        roots.forEach(node => node.dump(indent + "  "));
     }
 
     /**

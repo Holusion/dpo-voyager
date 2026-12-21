@@ -10,7 +10,7 @@ import { WebGLRenderer, Object3D, Camera, Scene, Box3, Vector3, SRGBColorSpace }
 import Publisher from "@ff/core/Publisher";
 import System from "@ff/graph/System";
 import Component from "@ff/graph/Component";
-import CHierarchy from "@ff/graph/components/CHierarchy";
+import CTransform from "./components/CTransform";
 
 import {
     IKeyboardEvent as IManipKeyboardEvent,
@@ -254,9 +254,9 @@ export default class RenderView extends Publisher implements IManip
             if (component) {
                 component.emit(viewEvent);
 
-                const hierarchy = component.getComponent(CHierarchy);
+                const hierarchy = component.getComponent(CTransform, true);
                 if (!viewEvent.stopPropagation && hierarchy) {
-                    hierarchy.propagateUp(false, viewEvent);
+                    hierarchy.propagateUp(viewEvent);
                 }
             }
 
@@ -291,9 +291,9 @@ export default class RenderView extends Publisher implements IManip
             if (component) {
                 component.emit(viewEvent);
 
-                const hierarchy = component.getComponent(CHierarchy);
+                const hierarchy = component.getComponent(CTransform, true);
                 if (!viewEvent.stopPropagation && hierarchy) {
-                    hierarchy.propagateUp(false, viewEvent);
+                    hierarchy.propagateUp(viewEvent);
                 }
             }
 
@@ -329,9 +329,9 @@ export default class RenderView extends Publisher implements IManip
             if (component) {
                 component.emit(viewEvent);
 
-                const hierarchy = component.getComponent(CHierarchy);
+                const hierarchy = component.getComponent(CTransform, true);
                 if (!viewEvent.stopPropagation && hierarchy) {
-                    hierarchy.propagateUp(false, viewEvent);
+                    hierarchy.propagateUp(viewEvent);
                 }
             }
 

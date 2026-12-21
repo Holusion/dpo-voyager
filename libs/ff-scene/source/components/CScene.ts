@@ -10,7 +10,7 @@ import { WebGLRenderer, Scene, Camera } from "three";
 import { ITypedEvent } from "@ff/core/Publisher";
 
 import { Node, types } from "@ff/graph/Component";
-import { IChildEvent, IHierarchyEvent } from "@ff/graph/components/CHierarchy";
+import { IChildEvent, IHierarchyEvent } from "./CTransform";
 
 import RenderView, { Viewport } from "../RenderView";
 import CRenderer, { IActiveSceneEvent } from "./CRenderer";

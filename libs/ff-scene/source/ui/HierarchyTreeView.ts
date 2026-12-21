@@ -12,7 +12,7 @@ import Graph from "@ff/graph/Graph";
 import Node from "@ff/graph/Node";
 import Component from "@ff/graph/Component";
 
-import CHierarchy, { IHierarchyEvent } from "@ff/graph/components/CHierarchy";
+import CTransform, { IHierarchyEvent } from "../components/CTransform";
 import CSelection, { INodeEvent, IComponentEvent } from "@ff/graph/components/CSelection";
 
 import Tree from "@ff/ui/Tree";
@@ -158,14 +158,14 @@ export class HierarchyTree extends Tree<NCG>
         if (node instanceof Node) {
             let children: any = node.components.getArray();
 
-            const hierarchy = node.components.get(CHierarchy, true);
+            const hierarchy = node.components.get(CTransform, true);
             if (hierarchy) {
                 children = children.concat(hierarchy.children.map(child => child.node));
             }
             return children;
         }
         if (node instanceof Graph) {
-            return node.findRootNodes();
+            return node.nodes.getArray().filter(node => !node.components.get(CTransform, true)?.parent);
         }
 
         return null;

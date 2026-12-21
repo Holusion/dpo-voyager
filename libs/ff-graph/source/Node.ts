@@ -13,7 +13,6 @@ import ObjectRegistry, { IObjectEvent } from "@ff/core/ObjectRegistry";
 import { ILinkable } from "./PropertyGroup";
 import Component, { ComponentOrType, IComponentEvent } from "./Component";
 import Graph from "./Graph";
-import CHierarchy, { IChildEvent } from "./components/CHierarchy";
 
 ////////////////////////////////////////////////////////////////////////////////
 

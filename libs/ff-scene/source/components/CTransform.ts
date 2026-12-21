@@ -8,9 +8,9 @@
 import { Object3D, Vector3, Matrix4, Quaternion, Euler, EulerOrder } from "three";
 
 import math from "@ff/core/math";
+import { IPropagatingEvent, ITypedEvent } from "@ff/core/Publisher";
 
-import Component, { Node, types } from "@ff/graph/Component";
-import CHierarchy from "@ff/graph/components/CHierarchy";
+import Component, { ComponentOrType, IComponentEvent, Node, types } from "@ff/graph/Component";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -29,11 +29,33 @@ export interface ICObject3D extends Component
 }
 
 /**
- * Allows arranging components in a hierarchical structure. Each [[TransformComponent]]
- * contains a transformation which affects its children as well as other components which
- * are part of the same entity.
+ * Emitted by transforms when a child is added or removed in their tree line, and by the system.
+ * @event
  */
-export default class CTransform extends CHierarchy implements ICObject3D
+export interface IHierarchyEvent extends ITypedEvent<"hierarchy">
+{
+    add: boolean;
+    remove: boolean;
+    parent: CTransform;
+    child: CTransform;
+}
+
+/**
+ * Emitted by transforms when a component is added to or removed from a node below them.
+ * @event
+ */
+export interface IChildEvent extends ITypedEvent<"child">
+{
+    add: boolean;
+    remove: boolean;
+    component: Component;
+}
+
+/**
+ * The scene hierarchy: each transform has a parent and children, mirrored in its three.js object.
+ * The transformation affects its children as well as the other components of the same node.
+ */
+export default class CTransform extends Component implements ICObject3D
 {
     static readonly typeName: string = "CTransform";
 
@@ -52,6 +74,8 @@ export default class CTransform extends CHierarchy implements ICObject3D
     outs = this.addOutputs(CTransform.transformOuts);
 
     private _object3D: Object3D;
+    private _parent: CTransform = null;
+    private _children: CTransform[] = [];
 
     constructor(node: Node, id: string)
     {
@@ -72,11 +96,12 @@ export default class CTransform extends CHierarchy implements ICObject3D
         return this._object3D;
     }
 
-    /**
-     * Returns an array of child components of this.
-     */
+    get parent(): CTransform {
+        return this._parent;
+    }
+
     get children(): Readonly<CTransform[]> {
-        return this._children as CTransform[] || [];
+        return this._children;
     }
 
     /**
@@ -106,8 +131,21 @@ export default class CTransform extends CHierarchy implements ICObject3D
         return true;
     }
 
+    create()
+    {
+        super.create();
+        this.node.components.on(Component, this.onComponent, this);
+    }
+
     dispose()
     {
+        this.node.components.off(Component, this.onComponent, this);
+
+        this._children.slice().forEach(child => child.node.dispose());
+        if (this._parent) {
+            this._parent.removeChild(this);
+        }
+
         if (this._object3D) {
             // detach all children
             this._object3D.children.slice().forEach(child => this._object3D.remove(child));
@@ -143,24 +181,110 @@ export default class CTransform extends CHierarchy implements ICObject3D
         scale.set(silent);
     }
 
-    /**
-     * Adds the given transform component as a children to this.
-     * @param component
-     */
-    addChild(component: CTransform)
+    /** Returns a component from the parent node, or with `recursive` from the nearest ancestor that has one. */
+    getParentComponent<T extends Component>(componentOrType: ComponentOrType<T>, recursive: boolean): T | undefined
     {
-        super.addChild(component);
-        this._object3D.add(component._object3D);
+        for (let parent = this._parent; parent; parent = parent._parent) {
+            const component = parent.node.components.get(componentOrType, true);
+            if (component || !recursive) {
+                return component || undefined;
+            }
+        }
+        return undefined;
+    }
+
+    /** Whether a child node, or with `recursive` any node below, has a component of the given type. */
+    hasChildComponents(componentOrType: ComponentOrType, recursive: boolean): boolean
+    {
+        return this._children.some(child => child.node.components.has(componentOrType)
+            || (recursive && child.hasChildComponents(componentOrType, true)));
     }
 
     /**
-     * Removes the given transform component from the list of children of this.
-     * @param component
+     * Calls the callback for this transform (or, with `includeSiblings`, every component of its node),
+     * then for the subtree below, until the callback returns true.
      */
+    traverseDown(includeThis: boolean, includeSiblings: boolean, callback: (component: Component) => boolean)
+    {
+        if (includeThis) {
+            const components = includeSiblings ? this.node.components.getArray() : [ this ];
+            if (components.some(callback)) {
+                return;
+            }
+        }
+        this._children.forEach(child => child.traverseDown(true, includeSiblings, callback));
+    }
+
+    /** Emits the event on this transform and its ancestors until one sets `stopPropagation`. */
+    propagateUp(event: IPropagatingEvent<string>)
+    {
+        for (let transform: CTransform = this; transform && !event.stopPropagation; transform = transform._parent) {
+            transform.emit(event);
+        }
+    }
+
+    /** Adds the given transform as a child of this one. */
+    addChild(component: CTransform)
+    {
+        if (component === this || component._parent || component.graph !== this.graph) {
+            throw new Error("can't add child: self, already a child, or in another graph");
+        }
+
+        component._parent = this;
+        this._children.push(component);
+        this._object3D.add(component._object3D);
+        this.emitHierarchy(true, component);
+    }
+
+    /** Removes the given transform from the children of this one. */
     removeChild(component: CTransform)
     {
+        if (component._parent !== this) {
+            throw new Error("component not a child of this");
+        }
+
         this._object3D.remove(component._object3D);
-        super.removeChild(component);
+        this.emitHierarchy(false, component);
+        this._children.splice(this._children.indexOf(component), 1);
+        component._parent = null;
+    }
+
+    toString()
+    {
+        return super.toString() + ` - children: ${this._children.length}`;
+    }
+
+    dump(indent: string = "")
+    {
+        super.dump(indent);
+
+        if (this._children.length > 0) {
+            console.log(indent + "%cChildren", "color: purple");
+            this._children.forEach(child => child.node.dump(indent + "  "));
+        }
+    }
+
+    /** Emits a hierarchy event on this transform, its ancestors, the subtree below it, and the system. */
+    protected emitHierarchy(add: boolean, child: CTransform)
+    {
+        const event: IHierarchyEvent = { type: "hierarchy", add, remove: !add, parent: this, child };
+        this.emitUp(event);
+        this._children.forEach(c => c.traverseDown(true, false, component => { component.emit(event); return false; }));
+        this.system.emit<IHierarchyEvent>(event);
+    }
+
+    protected emitUp(event: ITypedEvent<string>)
+    {
+        for (let transform: CTransform = this; transform; transform = transform._parent) {
+            transform.emit(event);
+        }
+    }
+
+    protected onComponent(event: IComponentEvent)
+    {
+        if (event.object !== this) {
+            this.emitUp(<IChildEvent>{ type: "child", add: event.add, remove: event.remove, component: event.object });
+        }
     }
 
     protected createObject3D()
