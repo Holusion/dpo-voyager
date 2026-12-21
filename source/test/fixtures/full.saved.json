@@ -1,0 +1,1794 @@
+{
+    "asset": {
+        "type": "application/si-dpo-3d.document+json",
+        "version": "1.0",
+        "generator": "Voyager",
+        "copyright": "(c) Test fixture"
+    },
+    "scene": 0,
+    "scenes": [
+        {
+            "units": "cm",
+            "name": "Full scene",
+            "nodes": [
+                0,
+                1,
+                10,
+                12
+            ],
+            "meta": 1,
+            "setup": 0
+        }
+    ],
+    "nodes": [
+        {
+            "translation": [
+                -55.173511700044386,
+                42.921802440652066,
+                97.5633254964728
+            ],
+            "rotation": [
+                -0.1677312594965206,
+                -0.25488700224417876,
+                -0.04494345552754777,
+                0.9512512425641979
+            ],
+            "name": "Camera",
+            "camera": 0
+        },
+        {
+            "name": "Lights",
+            "children": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9
+            ]
+        },
+        {
+            "translation": [
+                -35.92484505463738,
+                39.332764892286804,
+                66.24393641751881
+            ],
+            "rotation": [
+                0.48297410724555256,
+                -0.10707280931314118,
+                0.18809980282186345,
+                0.8484632516582726
+            ],
+            "scale": [
+                14.167568597132023,
+                14.16756859713202,
+                14.167568597132023
+            ],
+            "name": "Key",
+            "light": 0
+        },
+        {
+            "translation": [
+                0,
+                5,
+                0
+            ],
+            "name": "Bulb",
+            "light": 1
+        },
+        {
+            "translation": [
+                0,
+                10,
+                0
+            ],
+            "rotation": [
+                0.7071067999999993,
+                0,
+                0,
+                0.7071067623730954
+            ],
+            "name": "Spot",
+            "light": 2
+        },
+        {
+            "scale": [
+                14.167568597132021,
+                14.167568597132021,
+                14.167568597132021
+            ],
+            "name": "Sky",
+            "light": 3
+        },
+        {
+            "translation": [
+                5,
+                0,
+                0
+            ],
+            "scale": [
+                2,
+                1,
+                1
+            ],
+            "name": "Panel",
+            "light": 4
+        },
+        {
+            "scale": [
+                14.167568597132021,
+                14.167568597132021,
+                14.167568597132021
+            ],
+            "name": "Sun",
+            "light": 5
+        },
+        {
+            "scale": [
+                14.167568597132021,
+                14.167568597132021,
+                14.167568597132021
+            ],
+            "name": "Fill",
+            "light": 6
+        },
+        {
+            "name": "Environment",
+            "light": 7
+        },
+        {
+            "translation": [
+                0,
+                1,
+                0
+            ],
+            "scale": [
+                2,
+                2,
+                2
+            ],
+            "name": "Group",
+            "children": [
+                11
+            ]
+        },
+        {
+            "translation": [
+                1,
+                0,
+                0
+            ],
+            "rotation": [
+                0,
+                0.7071067811865475,
+                0,
+                0.7071067811865476
+            ],
+            "name": "Model",
+            "model": 0,
+            "meta": 0
+        },
+        {
+            "name": "Image",
+            "model": 1
+        }
+    ],
+    "cameras": [
+        {
+            "type": "perspective",
+            "perspective": {
+                "yfov": 45,
+                "znear": 0.5,
+                "zfar": 5000
+            },
+            "autoNearFar": false
+        }
+    ],
+    "lights": [
+        {
+            "enabled": false,
+            "color": [
+                1,
+                0.9,
+                0.8
+            ],
+            "intensity": 2,
+            "tags": "key",
+            "type": "directional",
+            "shadowEnabled": true,
+            "shadowSize": 141.6756859713202,
+            "shadowBlur": 2,
+            "shadowResolution": "High",
+            "shadowIntensity": 0.6
+        },
+        {
+            "enabled": true,
+            "color": [
+                1,
+                1,
+                0.5
+            ],
+            "intensity": 3,
+            "point": {
+                "distance": 100,
+                "decay": 1.5
+            },
+            "type": "point",
+            "shadowEnabled": true
+        },
+        {
+            "enabled": false,
+            "color": [
+                1,
+                1,
+                1
+            ],
+            "intensity": 4,
+            "spot": {
+                "distance": 50,
+                "decay": 2,
+                "angle": 30,
+                "penumbra": 0.4
+            },
+            "type": "spot"
+        },
+        {
+            "enabled": true,
+            "color": [
+                0.6,
+                0.7,
+                1
+            ],
+            "intensity": 0.8,
+            "hemisphere": {
+                "ground": [
+                    0.3,
+                    0.2,
+                    0.1
+                ]
+            },
+            "type": "hemisphere"
+        },
+        {
+            "enabled": true,
+            "color": [
+                1,
+                1,
+                1
+            ],
+            "intensity": 5,
+            "type": "rect"
+        },
+        {
+            "type": "sun",
+            "enabled": true,
+            "color": [
+                0.95,
+                0.98,
+                1
+            ],
+            "intensity": 1.8303302037604166,
+            "sun": {
+                "datetime": "2024-06-21T14:00:00+02:00",
+                "timezone": "Europe/Paris",
+                "latitude": 48.85,
+                "longitude": 2.35,
+                "intensityFactor": 0.8
+            },
+            "shadowEnabled": true,
+            "shadowSize": 141.6756859713202
+        },
+        {
+            "enabled": true,
+            "color": [
+                0.9,
+                0.9,
+                1
+            ],
+            "intensity": 0.2,
+            "type": "ambient"
+        },
+        {
+            "enabled": true,
+            "intensity": 0.7,
+            "type": "environment"
+        }
+    ],
+    "models": [
+        {
+            "units": "mm",
+            "tags": "main",
+            "renderOrder": 2,
+            "translation": [
+                0.1,
+                0.2,
+                0.3
+            ],
+            "rotation": [
+                0,
+                0,
+                0.3826833885206634,
+                0.9238795506722416
+            ],
+            "material": {
+                "color": [
+                    0.8,
+                    0.5,
+                    0.2
+                ],
+                "opacity": 0.9,
+                "hiddenOpacity": 0.1,
+                "roughness": 0.3,
+                "metalness": 0.6,
+                "occlusion": 0.4,
+                "doubleSided": true
+            },
+            "slicerEnabled": false,
+            "overlayMap": 1,
+            "boundingBox": {
+                "min": [
+                    -10,
+                    -20,
+                    -30
+                ],
+                "max": [
+                    10,
+                    20,
+                    30
+                ]
+            },
+            "derivatives": [
+                {
+                    "usage": "App3D",
+                    "quality": "High",
+                    "assets": [
+                        {
+                            "uri": "model-high.glb",
+                            "type": "Model",
+                            "mimeType": "model/gltf-binary",
+                            "byteSize": 1000,
+                            "numFaces": 200,
+                            "imageSize": 2048
+                        }
+                    ]
+                },
+                {
+                    "usage": "App3D",
+                    "quality": "Thumb",
+                    "assets": [
+                        {
+                            "uri": "model-thumb.glb",
+                            "type": "Model",
+                            "mimeType": "model/gltf-binary"
+                        }
+                    ]
+                }
+            ],
+            "annotations": [
+                {
+                    "id": "anno1",
+                    "titles": {
+                        "EN": "First",
+                        "FR": "Premier"
+                    },
+                    "leads": {
+                        "EN": "Lead text",
+                        "FR": "Texte"
+                    },
+                    "marker": "A",
+                    "taglist": {
+                        "EN": [
+                            "one",
+                            "two"
+                        ],
+                        "FR": [
+                            "un"
+                        ]
+                    },
+                    "articleId": "art2",
+                    "imageUri": "images/anno.jpg",
+                    "imageCredit": {
+                        "EN": "Credit"
+                    },
+                    "imageAltText": {
+                        "EN": "Alt"
+                    },
+                    "audioId": "clip1",
+                    "viewId": "view1",
+                    "style": "Extended",
+                    "position": [
+                        0.9999999999999998,
+                        2.000000000000001,
+                        3
+                    ],
+                    "direction": [
+                        2.7755575615628914e-17,
+                        1,
+                        0
+                    ],
+                    "scale": 2,
+                    "offset": 0.5,
+                    "tilt": 10,
+                    "azimuth": 20,
+                    "color": [
+                        1,
+                        0,
+                        0
+                    ]
+                },
+                {
+                    "id": "anno2",
+                    "titles": {
+                        "EN": "Second"
+                    },
+                    "style": "Circle",
+                    "position": [
+                        -1,
+                        -5.551115123125783e-17,
+                        0
+                    ],
+                    "direction": [
+                        1,
+                        -2.7755575615628914e-17,
+                        0
+                    ]
+                }
+            ]
+        },
+        {
+            "units": "cm",
+            "derivatives": [
+                {
+                    "usage": "Image2D",
+                    "quality": "High",
+                    "assets": [
+                        {
+                            "uri": "plane.jpg",
+                            "type": "Image",
+                            "mimeType": "image/jpeg"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "metas": [
+        {
+            "collection": {
+                "titles": {
+                    "EN": "Model meta"
+                }
+            },
+            "articles": [
+                {
+                    "id": "art3",
+                    "uris": {
+                        "EN": "articles/three.html"
+                    },
+                    "titles": {
+                        "EN": "Model article"
+                    }
+                }
+            ]
+        },
+        {
+            "collection": {
+                "titles": {
+                    "EN": "Collection title",
+                    "FR": "Titre"
+                },
+                "intros": {
+                    "EN": "Introduction",
+                    "FR": "Introduction FR"
+                },
+                "copyright": "(c) Someone"
+            },
+            "process": {
+                "steps": [
+                    "scan",
+                    "process"
+                ]
+            },
+            "images": [
+                {
+                    "quality": "Thumb",
+                    "uri": "thumb.jpg",
+                    "byteSize": 1000,
+                    "width": 64,
+                    "height": 64,
+                    "usage": "Render"
+                }
+            ],
+            "articles": [
+                {
+                    "id": "art1",
+                    "uris": {
+                        "EN": "articles/one-en.html",
+                        "FR": "articles/one-fr.html"
+                    },
+                    "titles": {
+                        "EN": "Article one",
+                        "FR": "Article un"
+                    },
+                    "leads": {
+                        "EN": "About one"
+                    },
+                    "taglist": {
+                        "EN": [
+                            "tag"
+                        ]
+                    },
+                    "mimeType": "text/html",
+                    "thumbnailUri": "images/one.jpg"
+                },
+                {
+                    "id": "art2",
+                    "uris": {
+                        "EN": "articles/two.html"
+                    },
+                    "titles": {
+                        "EN": "Article two"
+                    }
+                }
+            ],
+            "leadArticle": 1,
+            "audio": [
+                {
+                    "id": "clip1",
+                    "name": "Narration",
+                    "uris": {
+                        "EN": "audio/narration-en.mp3"
+                    },
+                    "captionUris": {
+                        "EN": "audio/narration-en.vtt"
+                    },
+                    "durations": {}
+                }
+            ],
+            "actions": [
+                {
+                    "id": "act1",
+                    "name": "Play on load",
+                    "type": "PlayAudio",
+                    "trigger": "OnClick",
+                    "audioId": "clip1",
+                    "speed": 1,
+                    "enabled": true
+                },
+                {
+                    "id": "act2",
+                    "name": "Change state",
+                    "type": "StateChange",
+                    "trigger": "OnAnnotation",
+                    "annotationId": "anno1",
+                    "stateId": "state1",
+                    "speed": 1,
+                    "enabled": true
+                }
+            ]
+        }
+    ],
+    "setups": [
+        {
+            "units": "cm",
+            "interface": {
+                "visible": true,
+                "logo": false,
+                "menu": true,
+                "tools": false
+            },
+            "viewer": {
+                "shader": "Default",
+                "exposure": 1.2,
+                "toneMapping": false,
+                "gamma": 2.2,
+                "isWallMountAR": true,
+                "arScale": 2,
+                "annotationsVisible": true,
+                "activeTags": "one",
+                "sortedTags": "one, two",
+                "radioTags": true
+            },
+            "reader": {
+                "enabled": true,
+                "position": "Overlay"
+            },
+            "navigation": {
+                "enabled": true,
+                "autoZoom": false,
+                "autoRotation": false,
+                "autoRotationSpeed": 5,
+                "lightsFollowCamera": false,
+                "type": "Orbit",
+                "orbit": {
+                    "orbit": [
+                        -20,
+                        -30,
+                        0
+                    ],
+                    "offset": [
+                        1,
+                        2,
+                        120
+                    ],
+                    "minOrbit": [
+                        -80,
+                        null,
+                        null
+                    ],
+                    "maxOrbit": [
+                        80,
+                        null,
+                        null
+                    ],
+                    "minOffset": [
+                        null,
+                        null,
+                        1
+                    ],
+                    "maxOffset": [
+                        null,
+                        null,
+                        1000
+                    ]
+                }
+            },
+            "background": {
+                "style": "LinearGradient",
+                "color0": [
+                    0.1,
+                    0.2,
+                    0.3
+                ],
+                "color1": [
+                    0.4,
+                    0.5,
+                    0.6
+                ]
+            },
+            "environment": {
+                "index": 1,
+                "visible": false,
+                "rotation": [
+                    0,
+                    90,
+                    0
+                ]
+            },
+            "language": {
+                "language": "FR"
+            },
+            "floor": {
+                "visible": true,
+                "position": [
+                    0,
+                    -10,
+                    0
+                ],
+                "size": 80,
+                "color": [
+                    0.5,
+                    0.5,
+                    0.5
+                ],
+                "opacity": 0.4,
+                "receiveShadow": true,
+                "autoSize": false
+            },
+            "grid": {
+                "visible": true,
+                "color": [
+                    0.1,
+                    0.9,
+                    0.1
+                ],
+                "opacity": 0.3
+            },
+            "tape": {
+                "enabled": true,
+                "markerStyle": "Ring",
+                "startPosition": [
+                    1,
+                    2,
+                    3
+                ],
+                "startDirection": [
+                    0,
+                    1,
+                    0
+                ],
+                "endPosition": [
+                    4,
+                    5,
+                    6
+                ],
+                "endDirection": [
+                    1,
+                    0,
+                    0
+                ]
+            },
+            "slicer": {
+                "enabled": true,
+                "axis": "Y",
+                "position": 0.25,
+                "inverted": false,
+                "color": [
+                    1,
+                    0,
+                    1
+                ]
+            },
+            "tours": [
+                {
+                    "steps": [
+                        {
+                            "id": "PR2Q4J",
+                            "titles": {
+                                "FR": "New Step #0",
+                                "EN": "Step A"
+                            },
+                            "altTexts": {
+                                "EN": "Missing content"
+                            }
+                        },
+                        {
+                            "id": "mKCIMt",
+                            "titles": {
+                                "FR": "New Step #1",
+                                "EN": "Step B"
+                            },
+                            "altTexts": {
+                                "EN": "Alt B"
+                            }
+                        }
+                    ],
+                    "titles": {
+                        "FR": "New Tour #0",
+                        "EN": "Tour one"
+                    },
+                    "leads": {
+                        "EN": "A tour"
+                    },
+                    "taglist": {
+                        "EN": [
+                            "one",
+                            "two"
+                        ]
+                    }
+                }
+            ],
+            "snapshots": {
+                "features": [
+                    "interface",
+                    "reader",
+                    "viewer",
+                    "navigation",
+                    "derivatives",
+                    "background",
+                    "environment",
+                    "language",
+                    "floor",
+                    "grid",
+                    "tape",
+                    "slicer",
+                    "tours",
+                    "audio",
+                    "actions",
+                    "models",
+                    "lights"
+                ],
+                "targets": [
+                    "scenes/0/setup/reader/enabled",
+                    "scenes/0/setup/reader/position",
+                    "scenes/0/setup/reader/articleId",
+                    "scenes/0/setup/viewer/annotationsVisible",
+                    "scenes/0/setup/viewer/activeAnnotation",
+                    "scenes/0/setup/viewer/activeTags",
+                    "scenes/0/setup/viewer/shader",
+                    "scenes/0/setup/viewer/variant",
+                    "scenes/0/setup/viewer/exposure",
+                    "scenes/0/setup/navigation/orbit",
+                    "scenes/0/setup/navigation/offset",
+                    "scenes/0/setup/background/color0",
+                    "scenes/0/setup/background/color1",
+                    "scenes/0/setup/floor/opacity",
+                    "scenes/0/setup/grid/opacity",
+                    "scenes/0/setup/tape/visible",
+                    "scenes/0/setup/tape/startPosition",
+                    "scenes/0/setup/tape/startDirection",
+                    "scenes/0/setup/tape/endPosition",
+                    "scenes/0/setup/tape/endDirection",
+                    "scenes/0/setup/slicer/enabled",
+                    "scenes/0/setup/slicer/axis",
+                    "scenes/0/setup/slicer/position",
+                    "scenes/0/setup/slicer/inverted",
+                    "node/11/position",
+                    "node/11/rotation",
+                    "node/11/scale",
+                    "model/0/visible",
+                    "model/0/quality",
+                    "model/0/overlayMap",
+                    "model/0/override",
+                    "model/0/opacity",
+                    "model/0/variant",
+                    "model/0/roughness",
+                    "model/0/metalness",
+                    "model/0/color",
+                    "model/0/slicerEnabled",
+                    "node/12/position",
+                    "node/12/rotation",
+                    "node/12/scale",
+                    "model/1/visible",
+                    "model/1/opacity",
+                    "node/2/position",
+                    "node/2/rotation",
+                    "node/2/scale",
+                    "light/0/enabled",
+                    "light/0/color",
+                    "light/0/intensity",
+                    "node/3/position",
+                    "node/3/rotation",
+                    "node/3/scale",
+                    "light/1/enabled",
+                    "light/1/color",
+                    "light/1/intensity",
+                    "node/4/position",
+                    "node/4/rotation",
+                    "node/4/scale",
+                    "light/2/enabled",
+                    "light/2/color",
+                    "light/2/intensity",
+                    "node/5/position",
+                    "node/5/rotation",
+                    "node/5/scale",
+                    "light/3/enabled",
+                    "light/3/color",
+                    "light/3/intensity",
+                    "light/3/ground",
+                    "node/6/position",
+                    "node/6/rotation",
+                    "node/6/scale",
+                    "light/4/enabled",
+                    "light/4/color",
+                    "light/4/intensity",
+                    "node/7/position",
+                    "node/7/rotation",
+                    "node/7/scale",
+                    "light/5/color",
+                    "light/5/intensity",
+                    "light/5/datetime",
+                    "light/5/timezone",
+                    "light/5/latitude",
+                    "light/5/longitude",
+                    "light/5/intensityFactor",
+                    "node/8/position",
+                    "node/8/rotation",
+                    "node/8/scale",
+                    "light/6/enabled",
+                    "light/6/color",
+                    "light/6/intensity",
+                    "node/9/position",
+                    "node/9/rotation",
+                    "node/9/scale",
+                    "light/7/enabled",
+                    "light/7/intensity"
+                ],
+                "states": [
+                    {
+                        "id": "PR2Q4J",
+                        "values": [
+                            true,
+                            0,
+                            "",
+                            true,
+                            "",
+                            "one",
+                            0,
+                            0,
+                            1.2,
+                            [
+                                -20,
+                                -29.884522455000003,
+                                0
+                            ],
+                            [
+                                1,
+                                2,
+                                120
+                            ],
+                            [
+                                0.1,
+                                0.2,
+                                0.3
+                            ],
+                            [
+                                0.4,
+                                0.5,
+                                0.6
+                            ],
+                            0.4,
+                            0.3,
+                            true,
+                            [
+                                1,
+                                2,
+                                3
+                            ],
+                            [
+                                0,
+                                1,
+                                0
+                            ],
+                            [
+                                4,
+                                5,
+                                6
+                            ],
+                            [
+                                1,
+                                0,
+                                0
+                            ],
+                            true,
+                            1,
+                            0.25,
+                            false,
+                            [
+                                1,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                90,
+                                0
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            3,
+                            1,
+                            true,
+                            0.9,
+                            0,
+                            0.3,
+                            0.6,
+                            [
+                                0.8,
+                                0.5,
+                                0.2
+                            ],
+                            false,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            1,
+                            [
+                                -35.92484505463738,
+                                39.332764892286804,
+                                66.24393641751881
+                            ],
+                            [
+                                59.30000449378023,
+                                -0.0000011015755309136338,
+                                25.000004293379547
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            false,
+                            [
+                                1,
+                                0.9,
+                                0.8
+                            ],
+                            2,
+                            [
+                                0,
+                                5,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            [
+                                1,
+                                1,
+                                0.5
+                            ],
+                            3,
+                            [
+                                0,
+                                10,
+                                0
+                            ],
+                            [
+                                90.00000304885037,
+                                0,
+                                0
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            false,
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            4,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            true,
+                            [
+                                0.6,
+                                0.7,
+                                1
+                            ],
+                            0.8,
+                            [
+                                0.3,
+                                0.2,
+                                0.1
+                            ],
+                            [
+                                5,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                2,
+                                1,
+                                1
+                            ],
+                            true,
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            5,
+                            [
+                                2.4585146465908765,
+                                36.44660731982901,
+                                76.75624091216672
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            [
+                                0.95,
+                                0.98,
+                                1
+                            ],
+                            1.8303302037604166,
+                            "2024-06-21T14:00:00",
+                            "Europe/Paris",
+                            48.85,
+                            2.35,
+                            0.8,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            true,
+                            [
+                                0.9,
+                                0.9,
+                                1
+                            ],
+                            0.2,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            0.7
+                        ],
+                        "curve": "EaseOutQuad",
+                        "duration": 1.5
+                    },
+                    {
+                        "id": "mKCIMt",
+                        "values": [
+                            true,
+                            0,
+                            "",
+                            true,
+                            "",
+                            "one",
+                            0,
+                            0,
+                            1.2,
+                            [
+                                -20,
+                                -29.881628300000003,
+                                0
+                            ],
+                            [
+                                1,
+                                2,
+                                120
+                            ],
+                            [
+                                0.1,
+                                0.2,
+                                0.3
+                            ],
+                            [
+                                0.4,
+                                0.5,
+                                0.6
+                            ],
+                            0.4,
+                            0.3,
+                            true,
+                            [
+                                1,
+                                2,
+                                3
+                            ],
+                            [
+                                0,
+                                1,
+                                0
+                            ],
+                            [
+                                4,
+                                5,
+                                6
+                            ],
+                            [
+                                1,
+                                0,
+                                0
+                            ],
+                            true,
+                            1,
+                            0.25,
+                            false,
+                            [
+                                1,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                90,
+                                0
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            3,
+                            1,
+                            true,
+                            0.9,
+                            0,
+                            0.3,
+                            0.6,
+                            [
+                                0.8,
+                                0.5,
+                                0.2
+                            ],
+                            false,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            1,
+                            [
+                                -35.92484505463738,
+                                39.332764892286804,
+                                66.24393641751881
+                            ],
+                            [
+                                59.30000449378023,
+                                -0.0000011015755309136338,
+                                25.000004293379547
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            false,
+                            [
+                                1,
+                                0.9,
+                                0.8
+                            ],
+                            2,
+                            [
+                                0,
+                                5,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            [
+                                1,
+                                1,
+                                0.5
+                            ],
+                            3,
+                            [
+                                0,
+                                10,
+                                0
+                            ],
+                            [
+                                90.00000304885037,
+                                0,
+                                0
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            false,
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            4,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            true,
+                            [
+                                0.6,
+                                0.7,
+                                1
+                            ],
+                            0.8,
+                            [
+                                0.3,
+                                0.2,
+                                0.1
+                            ],
+                            [
+                                5,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                2,
+                                1,
+                                1
+                            ],
+                            true,
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            5,
+                            [
+                                2.4585146465908765,
+                                36.44660731982901,
+                                76.75624091216672
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            [
+                                0.95,
+                                0.98,
+                                1
+                            ],
+                            1.8303302037604166,
+                            "2024-06-21T14:00:00",
+                            "Europe/Paris",
+                            48.85,
+                            2.35,
+                            0.8,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            true,
+                            [
+                                0.9,
+                                0.9,
+                                1
+                            ],
+                            0.2,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            0.7
+                        ],
+                        "curve": "EaseOutQuad",
+                        "duration": 1.5
+                    },
+                    {
+                        "id": "view1",
+                        "values": [
+                            true,
+                            0,
+                            "",
+                            true,
+                            "",
+                            "one",
+                            0,
+                            0,
+                            1.2,
+                            [
+                                -20,
+                                -29.878939850000002,
+                                0
+                            ],
+                            [
+                                1,
+                                2,
+                                120
+                            ],
+                            [
+                                0.1,
+                                0.2,
+                                0.3
+                            ],
+                            [
+                                0.4,
+                                0.5,
+                                0.6
+                            ],
+                            0.4,
+                            0.3,
+                            true,
+                            [
+                                1,
+                                2,
+                                3
+                            ],
+                            [
+                                0,
+                                1,
+                                0
+                            ],
+                            [
+                                4,
+                                5,
+                                6
+                            ],
+                            [
+                                1,
+                                0,
+                                0
+                            ],
+                            true,
+                            1,
+                            0.25,
+                            false,
+                            [
+                                1,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                90,
+                                0
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            3,
+                            1,
+                            true,
+                            0.9,
+                            0,
+                            0.3,
+                            0.6,
+                            [
+                                0.8,
+                                0.5,
+                                0.2
+                            ],
+                            false,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            1,
+                            [
+                                -35.92484505463738,
+                                39.332764892286804,
+                                66.24393641751881
+                            ],
+                            [
+                                59.30000449378023,
+                                -0.0000011015755309136338,
+                                25.000004293379547
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            false,
+                            [
+                                1,
+                                0.9,
+                                0.8
+                            ],
+                            2,
+                            [
+                                0,
+                                5,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            [
+                                1,
+                                1,
+                                0.5
+                            ],
+                            3,
+                            [
+                                0,
+                                10,
+                                0
+                            ],
+                            [
+                                90.00000304885037,
+                                0,
+                                0
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            false,
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            4,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            true,
+                            [
+                                0.6,
+                                0.7,
+                                1
+                            ],
+                            0.8,
+                            [
+                                0.3,
+                                0.2,
+                                0.1
+                            ],
+                            [
+                                5,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                2,
+                                1,
+                                1
+                            ],
+                            true,
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            5,
+                            [
+                                2.4585146465908765,
+                                36.44660731982901,
+                                76.75624091216672
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            [
+                                0.95,
+                                0.98,
+                                1
+                            ],
+                            1.8303302037604166,
+                            "2024-06-21T14:00:00",
+                            "Europe/Paris",
+                            48.85,
+                            2.35,
+                            0.8,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                14.167568597132021,
+                                14.167568597132021,
+                                14.167568597132021
+                            ],
+                            true,
+                            [
+                                0.9,
+                                0.9,
+                                1
+                            ],
+                            0.2,
+                            [
+                                0,
+                                0,
+                                0
+                            ],
+                            [
+                                0,
+                                0,
+                                0,
+                                1
+                            ],
+                            [
+                                1,
+                                1,
+                                1
+                            ],
+                            true,
+                            0.7
+                        ],
+                        "curve": "EaseOutQuad",
+                        "duration": 1
+                    },
+                    {
+                        "id": "state1",
+                        "values": [
+                            [
+                                5,
+                                6,
+                                0
+                            ]
+                        ],
+                        "curve": "EaseOutQuad",
+                        "duration": 1.5,
+                        "paths": [
+                            "scenes/0/setup/navigation/orbit"
+                        ],
+                        "title": "State1"
+                    }
+                ]
+            },
+            "audio": {
+                "narrationId": "clip1"
+            },
+            "derivatives": {
+                "enabled": false
+            }
+        }
+    ]
+}

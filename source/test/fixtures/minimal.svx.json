@@ -1,0 +1,107 @@
+{
+    "asset": { "type": "application/si-dpo-3d.document+json", "version": "2.0" },
+    "scene": 0,
+    "scenes": [
+        { "units": "m", "nodes": [0, 1, 10, 11], "setup": 0 }
+    ],
+    "nodes": [
+        { "camera": 0 },
+        { "children": [2, 3, 4, 5, 6, 7, 8, 9] },
+        { "light": 0 },
+        { "light": 1 },
+        { "light": 2 },
+        { "light": 3 },
+        { "light": 4 },
+        { "light": 5 },
+        { "light": 6 },
+        { "light": 7 },
+        { "model": 0, "meta": 0 },
+        { "model": 1 }
+    ],
+    "cameras": [
+        {
+            "type": "perspective",
+            "perspective": { "yfov": 50, "znear": 0.1 }
+        }
+    ],
+    "lights": [
+        { "type": "directional" },
+        { "type": "point" },
+        { "type": "spot" },
+        { "type": "hemisphere" },
+        { "type": "rect" },
+        {
+            "type": "sun",
+            "sun": { "datetime": "2024-03-20T12:00:00Z", "timezone": "Europe/Paris" }
+        },
+        { "type": "ambient" },
+        { "type": "environment" }
+    ],
+    "models": [
+        {
+            "units": "cm",
+            "derivatives": [
+                {
+                    "usage": "App3D",
+                    "quality": "High",
+                    "assets": [
+                        { "uri": "model.glb", "type": "Model" }
+                    ]
+                }
+            ],
+            "annotations": [
+                { "id": "a1", "position": [0, 0, 0], "direction": [0, 1, 0] }
+            ],
+            "boundingBox": { "min": [-1, -1, -1], "max": [1, 1, 1] }
+        },
+        {
+            "units": "cm",
+            "derivatives": [
+                {
+                    "usage": "Image2D",
+                    "quality": "High",
+                    "assets": [
+                        { "uri": "plane.png", "type": "Image" }
+                    ]
+                }
+            ]
+        }
+    ],
+    "metas": [
+        {
+            "collection": {},
+            "articles": [
+                { "id": "art1", "uri": "article.html" }
+            ],
+            "audio": [
+                {
+                    "id": "clip1",
+                    "name": "Clip",
+                    "uris": {},
+                    "captionUris": {},
+                    "durations": {}
+                }
+            ],
+            "actions": [
+                { "id": "act1", "name": "Action", "type": "PlayAnimation", "trigger": "OnClick" }
+            ]
+        }
+    ],
+    "setups": [
+        {
+            "interface": {},
+            "viewer": { "shader": "Default", "exposure": 1, "gamma": 2 },
+            "reader": {},
+            "navigation": {},
+            "background": {},
+            "environment": {},
+            "language": {},
+            "floor": {},
+            "grid": {},
+            "tape": {},
+            "slicer": {},
+            "tours": [],
+            "audio": {}
+        }
+    ]
+}

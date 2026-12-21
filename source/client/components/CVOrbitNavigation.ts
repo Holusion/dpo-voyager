@@ -30,6 +30,7 @@ import { ENavigationType, TNavigationType, INavigation } from "client/schema/set
 import CVScene from "./CVScene";
 import CVAssetManager from "./CVAssetManager";
 import CVARManager from "./CVARManager";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -59,6 +60,22 @@ const _replaceNull = function(vector: number[], replacement: number)
  * Voyager explorer orbit navigation.
  * Controls manipulation and parameters of the camera.
  */
+const _fields: DocumentFields = {
+    enabled: {},
+    autoZoom: {},
+    autoRotation: { preset: false },
+    autoRotationSpeed: {},
+    lightsFollowCamera: {},
+    type: { key: "mode", enum: ENavigationType },
+    "orbit.orbit": {},
+    "orbit.offset": {},
+    // documents save unlimited values as null
+    "orbit.minOrbit": { read: value => _replaceNull(value, -Infinity) },
+    "orbit.maxOrbit": { read: value => _replaceNull(value, Infinity) },
+    "orbit.minOffset": { read: value => _replaceNull(value, -Infinity) },
+    "orbit.maxOffset": { read: value => _replaceNull(value, Infinity) },
+};
+
 export default class CVOrbitNavigation extends CObject3D
 {
     static readonly typeName: string = "CVOrbitNavigation";
@@ -378,25 +395,7 @@ export default class CVOrbitNavigation extends CObject3D
 
     fromData(data: INavigation)
     {
-        data = data || {} as INavigation;
-
-        const ins = this.ins;
-        const orbit = data.orbit ?? {} as INavigation["orbit"];
-
-        ins.copyValues({
-            enabled: data.enabled ?? ins.enabled.schema.preset,
-            autoZoom: data.autoZoom ?? ins.autoZoom.schema.preset,
-            autoRotation: !!data.autoRotation,
-            autoRotationSpeed: data.autoRotationSpeed !== undefined ? data.autoRotationSpeed : ins.autoRotationSpeed.schema.preset,
-            lightsFollowCamera: data.lightsFollowCamera ?? ins.lightsFollowCamera.schema.preset,
-            mode: ENavigationType[data.type] ?? ins.mode.schema.preset,
-            orbit: orbit.orbit ?? ins.orbit.schema.preset,
-            offset: orbit.offset ?? ins.offset.schema.preset,
-            minOrbit: orbit.minOrbit ? _replaceNull(orbit.minOrbit, -Infinity) : ins.minOrbit.schema.preset,
-            maxOrbit: orbit.maxOrbit ? _replaceNull(orbit.maxOrbit, Infinity) : ins.maxOrbit.schema.preset,
-            minOffset: orbit.minOffset ? _replaceNull(orbit.minOffset, -Infinity) : ins.minOffset.schema.preset,
-            maxOffset: orbit.maxOffset ? _replaceNull(orbit.maxOffset, Infinity) : ins.maxOffset.schema.preset,
-        });
+        readFields(this.ins, data, _fields);
 
         if (this.ins.autoZoom.value) {
             this.ins.zoomExtents.set();
@@ -406,27 +405,7 @@ export default class CVOrbitNavigation extends CObject3D
 
     toData(): INavigation
     {
-        const ins = this.ins;
-        const data: Partial<INavigation> = {};
-
-        data.enabled = ins.enabled.value;
-        data.autoZoom = ins.autoZoom.value;
-        data.autoRotation = ins.autoRotation.value;
-        data.autoRotationSpeed = ins.autoRotationSpeed.value;
-        data.lightsFollowCamera = ins.lightsFollowCamera.value;
-
-        data.type = ENavigationType[ins.mode.value] as TNavigationType;
-
-        data.orbit = {
-            orbit: ins.orbit.cloneValue(),
-            offset: ins.offset.cloneValue(),
-            minOrbit: ins.minOrbit.cloneValue(),
-            maxOrbit: ins.maxOrbit.cloneValue(),
-            minOffset: ins.minOffset.cloneValue(),
-            maxOffset: ins.maxOffset.cloneValue(),
-        };
-
-        return data as INavigation;
+        return writeFields<INavigation>(this.ins, _fields);
     }
 
     protected getLightTransform()

@@ -19,6 +19,7 @@ import Document, { IDocumentDisposeEvent, IDocumentUpdateEvent } from "@ff/core/
 
 import { IArticle } from "client/schema/meta";
 import { ELanguageType, DEFAULT_LANGUAGE } from "client/schema/common";
+import { readValues, writeTranslated, writeValues } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -135,67 +136,21 @@ export default class Article extends Document<IArticle>
     protected deflate(data: IArticle, json: IArticle)
     {
         json.id = data.id;
-        
-        if(Object.keys(this.data.uris).length > 0) {
-            json.uris = {};
-            Object.keys(this.data.uris).forEach( key => {
-                json.uris[key] = data.uris[key];
-            })
-        }
-        else if(data.uri) {
-            json.uri = data.uri;
-        }   
 
-        if (Object.keys(this.data.titles).length > 0) {
-            json.titles = {};
-            Object.keys(this.data.titles).forEach( key => {
-                json.titles[key] = data.titles[key];
-            })
-        }
-        else if (data.title) {
-            json.title = data.title;
-        }
-
-        if (Object.keys(this.data.leads).length > 0) {
-            json.leads = {};
-            Object.keys(this.data.leads).forEach( key => {
-                json.leads[key] = data.leads[key];
-            })
-        }
-        else if (data.lead) {
-            json.lead = data.lead;
-        }
-
-        if (Object.keys(this.data.taglist).length > 0) {
-            json.taglist = {};
-            Object.keys(this.data.taglist).forEach( key => {
-                json.taglist[key] = data.taglist[key].slice();
-            })
-        }
-        else if (data.tags.length > 0) {
-            json.tags = data.tags.slice();
-        }
-        if (data.mimeType) {
-            json.mimeType = data.mimeType;
-        }
-        if (data.thumbnailUri) {
-            json.thumbnailUri = data.thumbnailUri;
-        }
+        writeTranslated(data, json, "uri", "uris");
+        writeTranslated(data, json, "title", "titles");
+        writeTranslated(data, json, "lead", "leads");
+        writeTranslated(data, json, "tags", "taglist");
+        writeValues(data, json, { mimeType: "", thumbnailUri: "" });
     }
 
     protected inflate(json: IArticle, data: IArticle)
     {
         data.id = json.id;
-        data.uri = json.uri || "";
-        data.uris = json.uris || {};
 
-        data.title = json.title || "";
-        data.titles = json.titles || {};
-        data.lead = json.lead || "";
-        data.leads = json.leads || {};
-        data.tags = json.tags || [];
-        data.taglist = json.taglist || {};
-        data.mimeType = json.mimeType || "";
-        data.thumbnailUri = json.thumbnailUri || "";
+        readValues(json, data, {
+            uri: "", uris: {}, title: "", titles: {}, lead: "", leads: {}, tags: [], taglist: {},
+            mimeType: "", thumbnailUri: "",
+        });
     }
 }

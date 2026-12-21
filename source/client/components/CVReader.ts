@@ -31,6 +31,7 @@ import CVAssetReader from "./CVAssetReader";
 import CVAnalytics from "./CVAnalytics";
 
 import CVLanguageManager from "./CVLanguageManager";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -41,6 +42,12 @@ export interface IArticleEntry
     article: Article;
     //node: NVNode;
 }
+
+// the reader's article isn't saved
+const _fields: DocumentFields = {
+    enabled: { preset: false },
+    position: { enum: EReaderPosition, preset: EReaderPosition.Overlay },
+};
 
 export default class CVReader extends Component
 {
@@ -258,28 +265,11 @@ export default class CVReader extends Component
 
     fromData(data: IReader)
     {
-        data = data || {} as IReader;
-
-        this.ins.setValues({
-            enabled: !!data.enabled,
-            position: EReaderPosition[data.position] || EReaderPosition.Overlay,
-            //articleId: data.articleId || "",
-        });
+        readFields(this.ins, data, _fields);
     }
 
     toData(): IReader
     {
-        const ins = this.ins;
-
-        const data: Partial<IReader> = {
-            enabled: ins.enabled.value,
-            position: EReaderPosition[ins.position.value] || "Overlay",
-        };
-
-        /*if (ins.articleId.value) {
-            data.articleId = ins.articleId.value;
-        }*/
-
-        return data as IReader;
+        return writeFields<IReader>(this.ins, _fields);
     }
 }

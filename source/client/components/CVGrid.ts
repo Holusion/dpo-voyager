@@ -28,6 +28,7 @@ import { EUnitType } from "client/schema/common";
 
 import CVScene from "./CVScene";
 import CVTape from "./CVTape";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -37,6 +38,12 @@ const _vec3b = new Vector3();
 const _matRotationOffset = new Matrix4().makeRotationX(Math.PI * 0.5);
 const _matIdentity = new Matrix4();
 
+
+const _fields: DocumentFields = {
+    visible: { preset: false },
+    color: {},
+    opacity: {},
+};
 
 export default class CVGrid extends CObject3D
 {
@@ -235,23 +242,11 @@ export default class CVGrid extends CObject3D
 
     fromData(data: IGrid)
     {
-        data = data || {} as IGrid;
-
-        this.ins.copyValues({
-            visible: !!data.visible,
-            color: data.color || [ 0.5, 0.7, 0.8 ],
-            opacity: data.opacity ?? this.ins.opacity.schema.preset,
-        });
+        readFields(this.ins, data, _fields);
     }
 
     toData(): IGrid
     {
-        const ins = this.ins;
-
-        return {
-            visible: ins.visible.cloneValue(),
-            color: ins.color.cloneValue(),
-            opacity: ins.opacity.cloneValue(),
-        };
+        return writeFields<IGrid>(this.ins, _fields);
     }
 }

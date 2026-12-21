@@ -26,6 +26,7 @@ import CVSnapshots, { EEasingCurve } from "./CVSnapshots";
 import CVAnalytics from "./CVAnalytics";
 import CVLanguageManager from "./CVLanguageManager";
 import CVSetup from "./CVSetup";
+import { writeTranslated } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -422,45 +423,20 @@ export default class CVTours extends Component
             return null;
         }
 
-        return  this._tours.map(tour => {
+        return this._tours.map(tour => {
             const data: Partial<ITour> = {
                 steps: tour.steps.map(step => {
-                    const tourstep: Partial<ITourStep> = {};
-                    tourstep.id = step.id;
-                    if (Object.keys(step.titles).length > 0) {
-                        tourstep.titles = step.titles;
-                    }
-                    else if (step.title) {
-                        tourstep.title = step.title;
-                    }
-
+                    const tourstep: Partial<ITourStep> = { id: step.id };
+                    writeTranslated(step, tourstep, "title", "titles");
                     if (Object.keys(step.altTexts).length > 0) {
                         tourstep.altTexts = step.altTexts;
                     }
-
                     return tourstep as ITourStep;
                 }),
             };
-
-            if (Object.keys(tour.titles).length > 0) {
-                data.titles = tour.titles;
-            }
-            else if (tour.title) {
-                data.title = tour.title;
-            }
-            if (Object.keys(tour.leads).length > 0) {
-                data.leads = tour.leads;
-            }
-            else if (tour.lead) {
-                data.lead = tour.lead;
-            }
-            if (Object.keys(tour.taglist).length > 0) {
-                data.taglist = tour.taglist;
-            }
-            else if (tour.tags.length > 0) {
-                data.tags = tour.tags;
-            }
-
+            writeTranslated(tour, data, "title", "titles");
+            writeTranslated(tour, data, "lead", "leads");
+            writeTranslated(tour, data, "tags", "taglist");
             return data as ITour;
         });
     }

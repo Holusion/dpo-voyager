@@ -17,25 +17,27 @@
 
 import CLight from "@ff/scene/components/CLight";
 
-import { IDocument, INode, ILight, ColorRGB, TLightType } from "client/schema/document";
-
-import { ICVLight } from "./CVLight";
+import { DocumentFields } from "client/io/documentFields";
+import { CVLight, readLight } from "./CVLight";
 import CVEnvironment from "../CVEnvironment";
 import NVNode from "client/nodes/NVNode";
 import { INodeChangeEvent } from "@ff/graph/Node";
 
 ////////////////////////////////////////////////////////////////////////////////
 
-export default class CVEnvironmentLight extends CLight implements ICVLight
+const _fields: DocumentFields = {
+    enabled: {},
+    intensity: {},
+    tags: { preset: "", omit: "" },
+};
+
+export default class CVEnvironmentLight extends CVLight(CLight, "environment", _fields)
 {
     static readonly typeName: string = "CVEnvironmentLight";
-    static readonly type: TLightType = "environment";
 
     static readonly text: string = "Environment Light";
     static readonly icon: string = "globe";
 
-    private _savedDocumentData;
- 
     canDelete: boolean = false;
 
     get settingProperties() {
@@ -77,62 +79,15 @@ export default class CVEnvironmentLight extends CLight implements ICVLight
         return true;
     }
 
-    dispose(): void {
-        super.dispose()
-    }
-
-    fromDocument(document: IDocument, node: INode): number
+    setFromSavedData()
     {
-        if (!isFinite(node.light)) {
-            throw new Error("light property missing in node");
-        }
-
-        this._savedDocumentData = JSON.parse(JSON.stringify(document.lights[node.light]));
-        this.setFromSavedData();
-        return node.light;
-    }
-    
-    setFromSavedData() {
-        const ins = this.ins;
         const data = this._savedDocumentData;
-        if (!data) {
-            ins.copyValues({
-                enabled: false,
-                intensity: ins.intensity.schema.preset,
-            });
-            return;
+        if (data) {
+            // the light keeps its own name
+            readLight(this, { ...data, name: undefined }, "environment", _fields);
         }
-        if (data.type !== CVEnvironmentLight.type) {
-            throw new Error("light type mismatch: not an environment light");
+        else {
+            this.ins.copyValues({ enabled: false, intensity: this.ins.intensity.schema.preset });
         }
-
-        data.point = data.point || {} as any;
-
-        ins.copyValues({
-            enabled: data.enabled !== undefined ? data.enabled : ins.enabled.schema.preset,
-            intensity: data.intensity !== undefined ? data.intensity : ins.intensity.schema.preset,
-        });
-        ins.tags.setValue(data.tags || "");
-    }
-
-    toDocument(document: IDocument, node: INode): number
-    {
-        const ins = this.ins;
-
-        const data = {
-            enabled: ins.enabled.value,
-            intensity: ins.intensity.value,
-        } as ILight;
-
-        if (ins.tags.value) {
-            data.tags = ins.tags.value;
-        }
-
-        data.type = CVEnvironmentLight.type;
-
-        document.lights = document.lights || [];
-        const lightIndex = document.lights.length;
-        document.lights.push(data);
-        return lightIndex;
     }
 }

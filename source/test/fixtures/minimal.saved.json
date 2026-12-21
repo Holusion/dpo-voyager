@@ -1,0 +1,427 @@
+{
+    "asset": {
+        "type": "application/si-dpo-3d.document+json",
+        "version": "1.0",
+        "generator": "Voyager"
+    },
+    "scene": 0,
+    "scenes": [
+        {
+            "units": "m",
+            "nodes": [
+                0,
+                1,
+                10,
+                11
+            ],
+            "setup": 0
+        }
+    ],
+    "nodes": [
+        {
+            "translation": [
+                -52.27625556157025,
+                57.68046607267677,
+                112.1067918301137
+            ],
+            "rotation": [
+                -0.21130913087034978,
+                -0.21130913087034975,
+                -0.046846106481675025,
+                0.953153893518325
+            ],
+            "scale": [
+                1,
+                0.9999999999999999,
+                0.9999999999999999
+            ],
+            "name": "Camera",
+            "camera": 0
+        },
+        {
+            "name": "Node",
+            "children": [
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9
+            ]
+        },
+        {
+            "light": 0
+        },
+        {
+            "light": 1
+        },
+        {
+            "light": 2
+        },
+        {
+            "light": 3
+        },
+        {
+            "light": 4
+        },
+        {
+            "light": 5
+        },
+        {
+            "light": 6
+        },
+        {
+            "name": "Environment Light",
+            "light": 7
+        },
+        {
+            "model": 0,
+            "meta": 0
+        },
+        {
+            "model": 1
+        }
+    ],
+    "cameras": [
+        {
+            "type": "perspective",
+            "perspective": {
+                "yfov": 50,
+                "znear": 0.1
+            },
+            "autoNearFar": true
+        }
+    ],
+    "lights": [
+        {
+            "enabled": true,
+            "color": [
+                1,
+                1,
+                1
+            ],
+            "intensity": 1,
+            "type": "directional"
+        },
+        {
+            "enabled": true,
+            "color": [
+                1,
+                1,
+                1
+            ],
+            "intensity": 1,
+            "point": {
+                "distance": 0,
+                "decay": 1
+            },
+            "type": "point"
+        },
+        {
+            "enabled": true,
+            "color": [
+                1,
+                1,
+                1
+            ],
+            "intensity": 1,
+            "spot": {
+                "distance": 0,
+                "decay": 1,
+                "angle": 45,
+                "penumbra": 0.5
+            },
+            "type": "spot"
+        },
+        {
+            "enabled": true,
+            "color": [
+                1,
+                1,
+                1
+            ],
+            "intensity": 1,
+            "hemisphere": {
+                "ground": [
+                    0.31,
+                    0.31,
+                    0.125
+                ]
+            },
+            "type": "hemisphere"
+        },
+        {
+            "enabled": true,
+            "color": [
+                1,
+                1,
+                1
+            ],
+            "intensity": 1,
+            "type": "rect"
+        },
+        {
+            "type": "sun",
+            "enabled": true,
+            "color": [
+                0.9874017127628887,
+                0.9949606851051555,
+                0.9251965744742227
+            ],
+            "intensity": 10.314957180927781,
+            "sun": {
+                "datetime": "2024-03-20T13:00:00+01:00",
+                "timezone": "Europe/Amsterdam",
+                "latitude": 52.3676,
+                "longitude": 4.9041,
+                "intensityFactor": 5
+            }
+        },
+        {
+            "enabled": true,
+            "color": [
+                1,
+                1,
+                1
+            ],
+            "intensity": 1,
+            "type": "ambient"
+        },
+        {
+            "enabled": true,
+            "intensity": 1,
+            "type": "environment"
+        }
+    ],
+    "models": [
+        {
+            "units": "cm",
+            "boundingBox": {
+                "min": [
+                    -1,
+                    -1,
+                    -1
+                ],
+                "max": [
+                    1,
+                    1,
+                    1
+                ]
+            },
+            "derivatives": [
+                {
+                    "usage": "App3D",
+                    "quality": "High",
+                    "assets": [
+                        {
+                            "uri": "model.glb",
+                            "type": "Model",
+                            "mimeType": "model/gltf-binary"
+                        }
+                    ]
+                }
+            ],
+            "annotations": [
+                {
+                    "id": "a1",
+                    "position": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "direction": [
+                        0,
+                        1,
+                        0
+                    ]
+                }
+            ]
+        },
+        {
+            "units": "cm",
+            "derivatives": [
+                {
+                    "usage": "Image2D",
+                    "quality": "High",
+                    "assets": [
+                        {
+                            "uri": "plane.png",
+                            "type": "Image",
+                            "mimeType": "image/png"
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "metas": [
+        {
+            "collection": {
+                "titles": {
+                    "EN": ""
+                },
+                "intros": {
+                    "EN": ""
+                }
+            },
+            "articles": [
+                {
+                    "id": "art1",
+                    "uri": "article.html",
+                    "titles": {
+                        "EN": ""
+                    }
+                }
+            ],
+            "audio": [
+                {
+                    "id": "clip1",
+                    "name": "Clip",
+                    "uris": {},
+                    "captionUris": {},
+                    "durations": {}
+                }
+            ],
+            "actions": [
+                {
+                    "id": "act1",
+                    "name": "Action",
+                    "type": "PlayAnimation",
+                    "trigger": "OnClick",
+                    "speed": 1,
+                    "enabled": true
+                }
+            ]
+        }
+    ],
+    "setups": [
+        {
+            "interface": {
+                "visible": true,
+                "logo": true,
+                "menu": true,
+                "tools": true
+            },
+            "viewer": {
+                "shader": "Default",
+                "exposure": 1,
+                "toneMapping": false,
+                "gamma": 2,
+                "isWallMountAR": false,
+                "arScale": 1
+            },
+            "reader": {
+                "enabled": false,
+                "position": "Overlay"
+            },
+            "navigation": {
+                "enabled": true,
+                "autoZoom": true,
+                "autoRotation": false,
+                "autoRotationSpeed": 10,
+                "lightsFollowCamera": true,
+                "type": "Orbit",
+                "orbit": {
+                    "orbit": [
+                        -25,
+                        -25,
+                        0
+                    ],
+                    "offset": [
+                        0,
+                        0,
+                        136.48361013814176
+                    ],
+                    "minOrbit": [
+                        -90,
+                        null,
+                        null
+                    ],
+                    "maxOrbit": [
+                        90,
+                        null,
+                        null
+                    ],
+                    "minOffset": [
+                        null,
+                        null,
+                        0.1
+                    ],
+                    "maxOffset": [
+                        null,
+                        null,
+                        null
+                    ]
+                }
+            },
+            "background": {
+                "style": "Solid",
+                "color0": [
+                    0.2,
+                    0.25,
+                    0.3
+                ],
+                "color1": [
+                    0.01,
+                    0.03,
+                    0.05
+                ]
+            },
+            "environment": {
+                "index": 0,
+                "visible": false,
+                "rotation": [
+                    0,
+                    0,
+                    0
+                ]
+            },
+            "language": {
+                "language": "EN"
+            },
+            "floor": {
+                "visible": false,
+                "position": [
+                    0,
+                    -50,
+                    0
+                ],
+                "size": 100,
+                "color": [
+                    0.6,
+                    0.75,
+                    0.8
+                ],
+                "opacity": 0.5,
+                "receiveShadow": false,
+                "autoSize": true
+            },
+            "grid": {
+                "visible": false,
+                "color": [
+                    0.5,
+                    0.7,
+                    0.8
+                ],
+                "opacity": 1
+            },
+            "tape": {
+                "markerStyle": "Pin"
+            },
+            "slicer": {
+                "enabled": false,
+                "color": [
+                    0,
+                    0.61,
+                    0.87
+                ]
+            },
+            "audio": {},
+            "derivatives": {
+                "enabled": false
+            }
+        }
+    ]
+}

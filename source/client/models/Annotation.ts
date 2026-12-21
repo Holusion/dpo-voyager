@@ -20,6 +20,7 @@ import Document, { IDocumentDisposeEvent, IDocumentUpdateEvent } from "@ff/core/
 import { IAnnotation } from "client/schema/model";
 import AnnotationFactory from "client/annotations/AnnotationFactory";
 import { ELanguageType, DEFAULT_LANGUAGE } from "client/schema/common";
+import { readValues, writeTranslated, writeValues } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -156,136 +157,58 @@ export default class Annotation extends Document<IAnnotation, IAnnotation>
         };
     }
 
+    /** Values documents leave out when at their default */
+    protected static documentDefaults(): Partial<IAnnotation>
+    {
+        return {
+            marker: "",
+            articleId: "",
+            imageUri: "",
+            imageCredit: {},
+            imageAltText: {},
+            audioId: "",
+            viewId: "",
+            style: AnnotationFactory.defaultTypeName,
+            scale: 1,
+            offset: 0,
+            tilt: 0,
+            azimuth: 0,
+            color: Annotation.defaultColor,
+            zoneIndex: -1,
+        };
+    }
+
     protected deflate(data: IAnnotation, json: IAnnotation)
     {
         json.id = data.id;
 
-        if (Object.keys(this.data.titles).length > 0) {
-            json.titles = {};
-            Object.keys(this.data.titles).forEach( key => {
-                json.titles[key] = data.titles[key];
-            })
-        }
-        else if (data.title) {
-            json.title = data.title;
-        }
-        if (Object.keys(this.data.leads).length > 0) {
-            json.leads = {};
-            Object.keys(this.data.leads).forEach( key => {
-                json.leads[key] = data.leads[key];
-            })
-        }
-        else if (data.lead) {
-            json.lead = data.lead;
-        }
-        if (data.marker) {
-            json.marker = data.marker;
-        }
-        if (Object.keys(this.data.taglist).length > 0) {
-            json.taglist = {};
-            Object.keys(this.data.taglist).forEach( key => {
-                json.taglist[key] = data.taglist[key].slice();
-            })
-        }
-        else if (data.tags.length > 0) {
-            json.tags = data.tags;
-        }
-        if (data.articleId) {
-            json.articleId = data.articleId;
-        }
-        if (data.imageUri) {
-            json.imageUri = data.imageUri;
-        }
-        if (data.imageUri) {
-            json.imageUri = data.imageUri;
-        }
-        if (Object.keys(this.data.imageCredit).length > 0) {
-            json.imageCredit = {};
-            Object.keys(this.data.imageCredit).forEach( key => {
-                json.imageCredit[key] = data.imageCredit[key];
-            })
-        }
-        if (Object.keys(this.data.imageAltText).length > 0) {
-            json.imageAltText = {};
-            Object.keys(this.data.imageAltText).forEach( key => {
-                json.imageAltText[key] = data.imageAltText[key];
-            })
-        }
-        if (data.audioId) {
-            json.audioId = data.audioId;
-        }
-        if (data.viewId) {
-            json.viewId = data.viewId;
-        }
-        if (data.style !== AnnotationFactory.defaultTypeName) {
-            json.style = data.style;
-        }
-        /*if (data.visible === false) {
-            json.visible = data.visible;
-        }*/
+        writeTranslated(data, json, "title", "titles");
+        writeTranslated(data, json, "lead", "leads");
+        writeTranslated(data, json, "tags", "taglist");
+        writeValues(data, json, Annotation.documentDefaults());
+
+        // visibility and expansion aren't saved
         if (data.position) {
             json.position = data.position.slice();
         }
         if (data.direction) {
             json.direction = data.direction.slice();
         }
-        if (data.scale !== 1) {
-            json.scale = data.scale;
-        }
-        if (data.offset !== 0) {
-            json.offset = data.offset;
-        }
-        if (data.tilt !== 0) {
-            json.tilt = data.tilt;
-        }
-        if (data.azimuth !== 0) {
-            json.azimuth = data.azimuth;
-        }
-
-        const color = data.color;
-        if (color && (color[0] !== 0 || color[1] !== 0.61 || color[2] !== 0.87)) {
-            json.color = color.slice();
-        }
-
-        if (data.zoneIndex > -1) {
-            json.zoneIndex = data.zoneIndex;
-        }
-
-        return data as IAnnotation;
     }
 
     protected inflate(json: IAnnotation, data: IAnnotation)
     {
         data.id = json.id;
 
-        data.title = json.title || "";
-        data.titles = json.titles || {};
-        data.lead = json.lead || "";
-        data.leads = json.leads || {};
-        data.marker = json.marker || "";
-        data.tags = json.tags || [];
-        data.taglist = json.taglist || {};
+        readValues(json, data, {
+            title: "", titles: {}, lead: "", leads: {}, tags: [], taglist: {},
+            ...Annotation.documentDefaults(),
+        });
 
-        data.articleId = json.articleId || "";
-        data.imageUri = json.imageUri || "";
-        data.imageCredit = json.imageCredit || {};
-        data.imageAltText = json.imageAltText || {};
-        data.audioId = json.audioId || "";
-        data.viewId = json.viewId || "";
-
-        data.style = json.style || AnnotationFactory.defaultTypeName;
-        data.visible = json.visible !== undefined ? json.visible : true;
+        data.visible = json.visible ?? true;
         data.expanded = false;
 
         data.position = json.position.slice();
         data.direction = json.direction.slice();
-        data.scale = json.scale !== undefined ? json.scale : 1;
-        data.offset = json.offset || 0;
-        data.tilt = json.tilt || 0;
-        data.azimuth = json.azimuth || 0;
-
-        data.color = json.color || Annotation.defaultColor.slice();
-
-        data.zoneIndex = json.zoneIndex !== undefined ? json.zoneIndex : -1;
     }
 }

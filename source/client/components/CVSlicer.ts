@@ -24,6 +24,7 @@ import { ISlicer, ESliceAxis, TSliceAxis } from "client/schema/setup";
 import CVScene from "./CVScene";
 import CVModel2, { IModelLoadEvent } from "./CVModel2";
 import CRenderer from "@ff/scene/components/CRenderer";
+import { DocumentFields, readFields, writeFields } from "client/io/documentFields";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -45,6 +46,16 @@ const localPlane = new Plane( _vec3, 0.8 );
 /**
  * Component controlling global slicing parameters for all [[CVModel2]] components in a scene.
  */
+const _fields: DocumentFields = {
+    enabled: {},
+    axis: { enum: ESliceAxis },
+    position: {},
+    inverted: {},
+    color: {},
+};
+// what a disabled slicer saves
+const _disabledFields: DocumentFields = { enabled: {}, color: {} };
+
 export default class CVSlicer extends Component
 {
     static readonly typeName: string = "CVSlicer";
@@ -168,35 +179,12 @@ export default class CVSlicer extends Component
 
     fromData(data: ISlicer)
     {
-        data = data || {} as ISlicer;
-
-        this.ins.setValues({
-            enabled: data.enabled ?? this.ins.enabled.schema.preset,
-            axis: ESliceAxis[data.axis] ?? this.ins.axis.schema.preset,
-            position: data.position ?? this.ins.position.schema.preset,
-            inverted: data.inverted ?? this.ins.inverted.schema.preset,
-            color: data.color ?? this.ins.color.schema.preset
-        });
+        readFields(this.ins, data, _fields);
     }
 
     toData(): ISlicer
     {
-        const ins = this.ins;
-        if (ins.enabled.value){
-            return {
-                enabled: ins.enabled.value,
-                axis: ESliceAxis[ins.axis.getValidatedValue()] as TSliceAxis,
-                position: ins.position.value,
-                inverted: ins.inverted.value,
-                color: ins.color.value
-            }
-        }
-        else {
-            return {
-                enabled: ins.enabled.value,
-                color: ins.color.value
-            };
-        }
+        return writeFields<ISlicer>(this.ins, this.ins.enabled.value ? _fields : _disabledFields);
     }
 
     private updateMaterial(model: CVModel2, material: Material)
