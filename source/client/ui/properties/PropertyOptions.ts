@@ -57,15 +57,6 @@ export default class PropertyOptions extends PropertyBase
             if (!this.property.schema.options) {
                 throw new Error("not an options property");
             }
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-                property.off("change", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.property.on("value", this.onUpdate, this);
-                this.property.on("change", this.onUpdate, this);
-            }
         }
 
         super.update(changedProperties);

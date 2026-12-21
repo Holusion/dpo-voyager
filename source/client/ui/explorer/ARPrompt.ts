@@ -25,6 +25,11 @@ import DocumentView, { customElement, html } from "./DocumentView";
 @customElement("sv-ar-prompt-container")
 export default class ARPrompt extends DocumentView
 {
+    protected watches = this.watch(() => this.activeDocument ? [
+        this.arManager.outs.isPlaced,
+        this.arManager.outs.isPresenting,
+    ] : []);
+
     protected get arManager() {
         return this.system.getMainComponent(CVARManager);
     }
@@ -51,17 +56,4 @@ export default class ARPrompt extends DocumentView
             </div>` : null;
     }
 
-    protected onActiveDocument(previous: CVDocument, next: CVDocument)
-    {
-        if (previous) {
-            this.arManager.outs.isPlaced.off("value", this.onUpdate, this);
-            this.arManager.outs.isPresenting.off("value", this.onUpdate, this);
-        }
-        if (next) {
-            this.arManager.outs.isPlaced.on("value", this.onUpdate, this);
-            this.arManager.outs.isPresenting.on("value", this.onUpdate, this);
-        }
-
-        this.requestUpdate();
-    }
 }

@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-import Subscriber from "@ff/core/Subscriber";
 import { IComponentEvent } from "@ff/graph/Component";
 import { EEasingCurve, ITweenState } from "@ff/graph/components/CTweenMachine";
 
@@ -50,7 +49,15 @@ export default class TourPanel extends DocumentView
     ];
 
     protected stateTable: Table<IStepEntry> = null;
-    protected subscriber: Subscriber = null;
+    protected watches = this.watch(() => [
+        this.toursTask?.outs.isActive,
+        ...(this.activeDocument ? [
+            this.activeDocument.setup.language.outs.uiLanguage,
+            this.tours.ins.enabled,
+            this.tours.ins.tourIndex,
+            this.tours.outs.stepIndex,
+        ] : []),
+    ]);
     tours: CVTours = null;
 
     protected get toursTask() {
@@ -67,7 +74,6 @@ export default class TourPanel extends DocumentView
         this.stateTable.placeholder = "Start by creating a tour step.";
         this.stateTable.addEventListener("rowclick", this.onClickTableRow.bind(this));
 
-        this.subscriber = new Subscriber("value", this.onUpdate, this);
     }
 
     protected connected()
@@ -75,18 +81,11 @@ export default class TourPanel extends DocumentView
         super.connected();
         this.system.components.on(CVToursTask, this.onToursTask, this);
 
-        const task = this.toursTask;
-        task && task.outs.isActive.on("value", this.onUpdate, this);
-        this.activeDocument.setup.language.outs.uiLanguage.on("value", this.onUpdate, this);
     }
 
     protected disconnected()
     {
-        const task = this.toursTask;
-        task && task.outs.isActive.off("value", this.onUpdate, this);
-
         this.system.components.off(CVToursTask, this.onToursTask, this);
-        this.activeDocument.setup.language.outs.uiLanguage.off("value", this.onUpdate, this);
         super.disconnected();
     }
 
@@ -191,31 +190,14 @@ export default class TourPanel extends DocumentView
 
     protected onActiveDocument(previous: CVDocument, next: CVDocument)
     {
-        if (previous) {
-            this.subscriber.off();
-        }
         if (next) {
             this.tours = next.setup.tours;
-            this.subscriber.on(
-                this.tours.ins.enabled,
-                this.tours.ins.tourIndex,
-                this.tours.outs.stepIndex
-            );
         }
-
-        this.requestUpdate();
     }
 
     protected onToursTask(event: IComponentEvent<CVToursTask>)
     {
-        if (event.add) {
-            event.object.outs.isActive.on("value", this.onUpdate, this);
-        }
-        if (event.remove) {
-            event.object.outs.isActive.off("value", this.onUpdate, this);
-        }
-
-        this.requestUpdate();
+        this.refreshWatches();
     }
 
     protected onTextEdit(event: ILineEditChangeEvent)

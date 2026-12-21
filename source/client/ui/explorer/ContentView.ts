@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-import Subscriber from "@ff/core/Subscriber";
 
 import { EReaderPosition } from "client/schema/setup";
 
@@ -46,7 +45,15 @@ export default class ContentView extends DocumentView
 {
     protected sceneView: SceneView = null;
     protected captionView: CaptionView = null;
-    protected documentProps = new Subscriber("value", this.onUpdate, this);
+    protected watches = this.watch(() => [
+        this.assetManager.outs.busy,
+        ...(this.activeDocument ? [
+            this.reader.ins.position,
+            this.reader.ins.enabled,
+            this.tours.outs.tourIndex,
+            this.navigation.ins.isInUse,
+        ] : []),
+    ]);
     protected isMobile: boolean = null;
     protected assetPath: string = "";
     protected needsBlur: boolean = false;
@@ -94,7 +101,6 @@ export default class ContentView extends DocumentView
     protected connected()
     {
         super.connected();
-        this.assetManager.outs.busy.on("value", this.onUpdate, this);
         this.sceneView.on("layout", this._layoutHandler);     
         this.assetPath = this.assetReader.getSystemAssetUrl("");
         this.addEventListener("keydown", this.onKeyDown);
@@ -104,7 +110,6 @@ export default class ContentView extends DocumentView
     {
         this.removeEventListener("keydown", this.onKeyDown);
         this.sceneView.off("layout", this._layoutHandler);
-        this.assetManager.outs.busy.off("value", this.onUpdate, this);
         super.disconnected();
     }
 
@@ -212,23 +217,6 @@ export default class ContentView extends DocumentView
     {
         this.reader.ins.enabled.setValue(false);
         this.reader.ins.closed.set();
-    }
-
-    protected onActiveDocument(previous: CVDocument, next: CVDocument)
-    {
-        if (previous) {
-            this.documentProps.off();
-        }
-        if (next) {
-            this.documentProps.on(
-                next.setup.reader.ins.position,
-                next.setup.reader.ins.enabled,
-                next.setup.tours.outs.tourIndex,
-                next.setup.navigation.ins.isInUse
-            );
-        }
-
-        this.requestUpdate();
     }
 
     // from detectmobilebrowsers.com

@@ -59,15 +59,8 @@ export default class PropertyNumber extends PropertyBase
     protected update(changedProperties: PropertyValues): void
     {
 
-        if (changedProperties.has("property")) {
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.title = this.property.name;
-                this.property.on("value", this.onUpdate, this);
-            }
+        if (changedProperties.has("property") && this.property) {
+            this.title = this.property.name;
         }
         
         if(changedProperties.has("ariaDisabled")){

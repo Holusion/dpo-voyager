@@ -45,13 +45,6 @@ export default class PropertyEvent extends PropertyBase
             if (!this.property.schema.event) {
                 throw new Error(`not an event property: '${this.property.path}'`);
             }
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.property.on("value", this.onUpdate, this);
-            }
         }
 
         super.update(changedProperties);

@@ -16,7 +16,7 @@
  */
 
 import Property from "@ff/graph/Property";
-import { customElement, PropertyValues, html } from "@ff/ui/CustomElement";
+import { customElement, html } from "@ff/ui/CustomElement";
 
 import "@ff/ui/Button";
 import { IButtonClickEvent } from "@ff/ui/Button";
@@ -33,22 +33,6 @@ export default class PropertyBoolean extends PropertyBase
     {
         super.firstConnected();
         this.classList.add("sv-property-boolean");
-    }
-
-    protected update(changedProperties: PropertyValues): void
-    {
-
-        if (changedProperties.has("property")) {
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.property.on("value", this.onUpdate, this);
-            }
-        }
-
-        super.update(changedProperties);
     }
 
     protected render()

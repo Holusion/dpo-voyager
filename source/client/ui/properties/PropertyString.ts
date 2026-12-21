@@ -48,16 +48,6 @@ export default class PropertyString extends PropertyBase
             throw new Error(`not a string property: '${this.property.path}'`);
         }
 
-        if (changedProperties.has("property")) {
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.property.on("value", this.onUpdate, this);
-            }
-        }
-
         super.update(changedProperties);
     }
 

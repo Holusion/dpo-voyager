@@ -32,17 +32,7 @@ import CVAnnotationView from "client/components/CVAnnotationView";
 @customElement("sv-actions-task-view")
 export default class ActionsTaskView extends TaskView<CVActionsTask>
 {
-    protected connected()
-    {
-        super.connected();
-        this.task.on("update", this.onUpdate, this);
-    }
-
-    protected disconnected()
-    {
-        this.task.off("update", this.onUpdate, this);
-        super.disconnected();
-    }
+    protected watches = this.watch(() => [ [ this.task, "update" ] ]);
 
     protected render()
     {

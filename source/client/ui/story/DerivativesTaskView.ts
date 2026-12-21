@@ -34,6 +34,12 @@ import NVNode from "client/nodes/NVNode";
 @customElement("sv-derivatives-task-view")
 export default class DerivativesTaskView extends TaskView<CVDerivativesTask>
 {
+    // the active model's quality and loading state
+    protected watches = this.watch(() => {
+        const model = this.activeNode?.model;
+        return model ? [ model.ins.quality, model.outs.quality, model.outs.updated ] : [];
+    });
+
     protected render()
     {
         if(!this.activeDocument) {
@@ -72,20 +78,4 @@ export default class DerivativesTaskView extends TaskView<CVDerivativesTask>
         }
     }
 
-    protected onActiveNode(previous: NVNode, next: NVNode)
-    {
-        // listen to changes on active model's quality property
-        if (previous && previous.model) {
-            previous.model.ins.quality.off("value", this.onUpdate, this);
-            previous.model.outs.quality.off("value", this.onUpdate, this);
-            previous.model.outs.updated.off("value", this.onUpdate, this);
-        }
-        if (next && next.model) {
-            next.model.ins.quality.on("value", this.onUpdate, this);
-            next.model.outs.quality.on("value", this.onUpdate, this);
-            next.model.outs.updated.on("value", this.onUpdate, this);
-        }
-
-        super.onActiveNode(previous, next);
-    }
 }
