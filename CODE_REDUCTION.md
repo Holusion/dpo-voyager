@@ -18,7 +18,7 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 | 7 | Single-source document schema | ~−400 at most; dropped | Low | — |
 | 1 | Declarative document serialization | −1,200 to −1,400 estimated; −143 done | Low, with round-trip tests | 1 |
 | 4 | Collapse the light stack | −700 to −1,000 estimated; −441 done | Medium | 1 |
-| C | Reactive UI binding, Lit 3 | −500 to −800 | Medium | 2 |
+| C | Reactive UI binding, Lit 3 | −500 to −800 estimated; −250 done | Medium | 2 |
 | 3 | Replace the dock system with a fixed layout | −1,100 to −1,300 | Medium | 2 |
 | 5 | One property editor, decide on the expert column | −600 to −900 | Medium | 2 |
 | E | Story tasks without the component layer | −1,000 to −1,500 | High | 2 |
@@ -98,6 +98,27 @@ Done in three stacked branches on `upstream/master`:
    - Dropping them also removes the `DocumentList`, which A deletes anyway.
 3. **E last:** it rewrites every task view; do it once the panel layout and the binding style are settled.
 
+**C is done,** in three branches:
+
+| Branch | Base | Content | Lines |
+|--------|------|---------|------:|
+| `reduce/2a-lit3` | upstream | Lit 3 in place of lit-element 2 / lit-html 1 | +40 / −29 |
+| `reduce/2b-reactive` | 2a | `CustomElement.watch()`, a Lit reactive controller; views that are the same in both repositories converted | +154 / −300, +105 tests |
+| `reduce/2c-reactive-fork` | our `master` + 2b | Our own views converted | +94 / −196 |
+
+- **Lit 3 regressions found and fixed:**
+  - Elements appended outside `render()` (popups) were cleared on re-render.
+  - `performUpdate()` calls did nothing.
+  - An event binding with stray text was rejected.
+  - The tour navigator stopped updating, because `updated()` overwrote a div holding a binding.
+- **How it was checked:** the rendered DOM (light and shadow) of the explorer and story editor was compared with the old build, in 21 UI states and after 20 property changes made from code. Both repositories are identical, except that an `aria-label` bound to `null` is now empty instead of the text "null".
+- **Subscription bugs fixed along the way:**
+  - Property editors never unsubscribed, and subscribed twice.
+  - `NodeTree` subscribed again on disconnect.
+  - `TourPanel`, `ChromeView` and `MainMenu` stayed on the document that was active when they connected.
+- **Why the savings are smaller than estimated:** many handlers do more than subscribe. The story's `MainView` is left for #3, and `SceneView` keeps its own document handling.
+- **Remaining dev-mode warning:** Lit 3 flags ff-scene's `PropertyField` for scheduling an update right after one. It's a performance note only.
+
 ### Run 3: Graph core (M → A → B → links → G)
 
 1. **M:** merge the libs into the client, so ff-graph and ff-scene can be changed as app code without keeping them generic.
@@ -151,7 +172,7 @@ Checked against `Smithsonian/dpo-voyager` `master` (875c886, rc-69, 2026-12-01).
 
 - **Run 0** became three branches: two on upstream (#8, #9 and #2; then #6) and a small fork one.
 - **Run 1** is all upstream work; merging it into our `master` needs a few fork-only fields added to the tables.
-- **Run 2** is fork work, except C's foundation (Lit 3 plus the controller), which goes upstream first. The order becomes: C foundation (upstream) → C conversion, #3 + #5 → E (fork).
+- **Run 2** is fork work, except C's foundation (Lit 3 plus the controller), which goes upstream first. The order becomes: C foundation (upstream) → C conversion, #3 + #5 → E (fork). The foundation branches also convert the views that are the same in both repositories, so they don't conflict with our `master`.
 - **Run 3, Run 4 and Run 5** are upstream work if upstream agrees. If not, they become fork-only, and our `master` diverges for good in the engine, which is the same decision the old constraint asked for.
 
 ### Workflow
