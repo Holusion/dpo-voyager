@@ -24,7 +24,7 @@ import CVReader, { IArticleEntry } from "../../components/CVReader";
 import CVLanguageManager from "../../components/CVLanguageManager";
 import {getFocusableElements, focusTrap} from "../../utils/focusHelpers";
 import CVTours from "client/components/CVTours";
-import { unsafeHTML } from "lit-html/directives/unsafe-html";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 ////////////////////////////////////////////////////////////////////////////////
 

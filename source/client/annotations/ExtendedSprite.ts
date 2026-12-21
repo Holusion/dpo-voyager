@@ -21,7 +21,7 @@ import math from "@ff/core/math";
 import FFColor from "@ff/core/Color";
 
 import { customElement, PropertyValues, html, render } from "@ff/ui/CustomElement";
-import {unsafeHTML} from 'lit-html/directives/unsafe-html.js';
+import {unsafeHTML} from "lit/directives/unsafe-html.js";
 import "@ff/ui/Button";
 
 import AnnotationSprite, { Annotation, AnnotationElement } from "./AnnotationSprite";
@@ -124,7 +124,7 @@ export default class ExtendedSprite extends AnnotationSprite
 
             if(!element.truncated) {
                 if(!element.classList.contains("sv-expanded")) {
-                    element.requestUpdate().then(() => {
+                    element.updateComplete.then(() => {
                         this.originalHeight = element.offsetHeight;
                         this.originalWidth = element.offsetWidth;
                         this.checkTruncate(element, bounds);
@@ -160,7 +160,7 @@ export default class ExtendedSprite extends AnnotationSprite
         if(shouldTruncate !== element.truncated) {
             element.truncated = shouldTruncate;
             shouldTruncate ? element.classList.add("sv-short") : element.classList.remove("sv-short");
-            element.requestUpdate().then(() => {
+            element.updateComplete.then(() => {
                 //this.checkBounds(element, container);
             });
         }

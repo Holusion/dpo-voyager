@@ -28,6 +28,7 @@ import "../Spinner";
 export default class ContentView extends SystemView
 {
     protected sceneView: SceneView = null;
+    protected watches = this.watch(() => [ this.assetManager.outs.busy ]);
 
     protected get assetManager() {
         return this.system.getMainComponent(CVAssetManager);
@@ -37,16 +38,6 @@ export default class ContentView extends SystemView
     {
         this.classList.add("sv-content-view");
         this.sceneView = new SceneView(this.system);
-    }
-
-    protected connected()
-    {
-        this.assetManager.outs.busy.on("value", this.performUpdate, this);
-    }
-
-    protected disconnected()
-    {
-        this.assetManager.outs.busy.off("value", this.performUpdate, this);
     }
 
     protected render()

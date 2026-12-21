@@ -209,7 +209,7 @@ export class AnnotationElement extends SpriteElement
 
     showOverlay(content: HTMLElement)
     {
-        this.requestUpdate().then(() => {
+        this.updateComplete.then(() => {
             showAnnotationOverlay(this.parentElement, content, this.sprite).then(() => {
                 this.overlayed = false;
                 this.append(content); // attach content back to original container

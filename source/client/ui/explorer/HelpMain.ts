@@ -16,7 +16,7 @@
  */
 
 import { html } from "@ff/ui/CustomElement";
-import { unsafeHTML } from "lit-html/directives/unsafe-html";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 import "@ff/ui/Button";
 import CVDocument from "client/components/CVDocument";

@@ -39,12 +39,12 @@ export default class NavigatorPanel extends SystemView
 
     protected connected()
     {
-        this.taskProvider.ins.mode.on("value", this.performUpdate, this);
+        this.taskProvider.ins.mode.on("value", this.onUpdate, this);
     }
 
     protected disconnected()
     {
-        this.taskProvider.ins.mode.off("value", this.performUpdate, this);
+        this.taskProvider.ins.mode.off("value", this.onUpdate, this);
     }
 
     protected render()

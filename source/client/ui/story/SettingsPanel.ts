@@ -23,7 +23,7 @@ import "@ff/scene/ui/PropertyView";
 
 import { customElement, html, property } from "@ff/ui/CustomElement";
 import Tree from "@ff/ui/Tree";
-import { classMap } from "lit-html/directives/class-map";
+import { classMap } from "lit/directives/class-map.js";
 
 import NVNode from "../../nodes/NVNode";
 import NodeView from "../explorer/NodeView";

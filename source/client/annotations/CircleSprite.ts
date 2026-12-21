@@ -26,7 +26,7 @@ import AnnotationSprite, { Annotation, AnnotationElement } from "./AnnotationSpr
 import UniversalCamera from "@ff/three/UniversalCamera";
 import AnnotationFactory from "./AnnotationFactory";
 
-import {unsafeHTML} from 'lit-html/directives/unsafe-html.js';
+import {unsafeHTML} from "lit/directives/unsafe-html.js";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -138,7 +138,7 @@ export default class CircleSprite extends AnnotationSprite
 
             if(!element.truncated) {
                 if(!element.classList.contains("sv-expanded")) {
-                    element.requestUpdate().then(() => {
+                    element.updateComplete.then(() => {
                         this.originalHeight = element.offsetHeight;
                         this.originalWidth = element.offsetWidth;
                         this.checkTruncate(element, bounds);
@@ -167,7 +167,7 @@ export default class CircleSprite extends AnnotationSprite
         const shouldTruncate = y + this.originalHeight >= bounds.height;
         if(shouldTruncate !== element.truncated) {
             element.truncated = shouldTruncate;
-            element.requestUpdate().then(() => {
+            element.updateComplete.then(() => {
                 this.checkBounds(element, bounds);
             });
         }

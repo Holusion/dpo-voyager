@@ -17,7 +17,7 @@
 
 import Property from "@ff/graph/Property";
 
-import { customElement, property, PropertyValues, html } from "@ff/ui/CustomElement";
+import { customElement, property, html } from "@ff/ui/CustomElement";
 
 import "@ff/ui/LinearSlider";
 import { ILinearSliderChangeEvent } from "@ff/ui/LinearSlider";
@@ -40,22 +40,6 @@ export default class PropertySlider extends PropertyBase
     {
         super.firstConnected();
         this.classList.add("sv-property-slider");
-    }
-
-    protected update(changedProperties: PropertyValues): void
-    {
-
-        if (changedProperties.has("property")) {
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.property.on("value", this.onUpdate, this);
-            }
-        }
-
-        super.update(changedProperties);
     }
 
     protected render()

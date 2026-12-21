@@ -16,7 +16,7 @@
  */
 
 import CustomElement, { customElement, property, html, PropertyValues, TemplateResult } from "@ff/ui/CustomElement";
-import { ifDefined } from "lit-html/directives/if-defined";
+import { ifDefined } from "lit/directives/if-defined.js";
 
 ////////////////////////////////////////////////////////////////////////////////
 

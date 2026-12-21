@@ -48,16 +48,6 @@ export default class PropertyString extends PropertyBase
             throw new Error(`not a string property: '${this.property.path}'`);
         }
 
-        if (changedProperties.has("property")) {
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.property.on("value", this.onUpdate, this);
-            }
-        }
-
         super.update(changedProperties);
     }
 
@@ -76,7 +66,7 @@ export default class PropertyString extends PropertyBase
             <input ?disabled=${this.ariaDisabled === "true"} type="text" class="sv-property-field ff-input"
                 .value=${text} 
                 @change=${this.onChange}
-                @focus=${(e)=>{ e.target.select();}}}
+                @focus=${(e)=>{ e.target.select();}}
                 @keypress=${(e)=>{if(e.key === "Enter"){e.target.blur();}}}
             >
         `;

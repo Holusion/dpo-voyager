@@ -62,15 +62,8 @@ export default class PropertyNumber extends PropertyBase
     protected update(changedProperties: PropertyValues): void
     {
 
-        if (changedProperties.has("property")) {
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.title = this.property.name;
-                this.property.on("value", this.onUpdate, this);
-            }
+        if (changedProperties.has("property") && this.property) {
+            this.title = this.property.name;
         }
         
         if(changedProperties.has("ariaDisabled")){
@@ -113,7 +106,7 @@ export default class PropertyNumber extends PropertyBase
                     max=${max ?? ""}
                     .value=${text}
                     @change=${this.onChange}
-                    @focus=${(e)=>{ e.target.select();}}}
+                    @focus=${(e)=>{ e.target.select();}}
                     @keypress=${(e)=>{if(e.key === "Enter"){e.target.blur();}}}
                 >
                 ${schema.percent ? html`<span class="ff-off ff-unit">%</span>` : null}

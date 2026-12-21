@@ -7,7 +7,7 @@
 
 import math from "@ff/core/math";
 
-import Property, { IPropertyChangeEvent } from "@ff/graph/Property";
+import Property from "@ff/graph/Property";
 
 import CustomElement, { customElement, property, PropertyValues } from "@ff/ui/CustomElement";
 import PopupOptions, { IPopupMenuSelectEvent } from "@ff/ui/PopupOptions";
@@ -46,6 +46,9 @@ export default class PropertyField extends CustomElement
     protected barElement: HTMLDivElement = null;
     protected buttonElement: HTMLDivElement = null;
     protected contentElement: HTMLDivElement = null;
+
+    protected valueWatch = this.watch(() => [ this.property ], this.onPropertyValue);
+    protected changeWatch = this.watch(() => [ [ this.property, "change" ] ], this.onPropertyChange);
 
     constructor(property?: Property)
     {
@@ -141,18 +144,6 @@ export default class PropertyField extends CustomElement
         if (!this.property) {
             throw new Error("missing property");
         }
-    }
-
-    protected connected()
-    {
-        this.property.on("value", this.onPropertyValue, this);
-        this.property.on<IPropertyChangeEvent>("change", this.onPropertyChange, this);
-    }
-
-    protected disconnected()
-    {
-        this.property.off("value", this.onPropertyValue, this);
-        this.property.off<IPropertyChangeEvent>("change", this.onPropertyChange, this);
     }
 
     protected onFocus(event: FocusEvent)

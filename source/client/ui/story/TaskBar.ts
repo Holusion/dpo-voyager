@@ -20,7 +20,7 @@ import System from "@ff/graph/System";
 import "@ff/ui/Button";
 
 import SystemView, { customElement, html, property } from "@ff/scene/ui/SystemView";
-import { classMap } from "lit-html/directives/class-map";
+import { classMap } from "lit/directives/class-map.js";
 
 import CVStoryApplication, { ESaveState } from "../../components/CVStoryApplication";
 import CVCaptureTask from "../../components/CVCaptureTask";

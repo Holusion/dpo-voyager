@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 	
-import {live} from "lit-html/directives/live";
+import {live} from "lit/directives/live.js";
 
 import Property from "@ff/graph/Property";
 import { customElement, property, PropertyValues, html } from "@ff/ui/CustomElement";
@@ -56,15 +56,6 @@ export default class PropertyOptions extends PropertyBase
     
             if (!this.property.schema.options) {
                 throw new Error("not an options property");
-            }
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-                property.off("change", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.property.on("value", this.onUpdate, this);
-                this.property.on("change", this.onUpdate, this);
             }
         }
 

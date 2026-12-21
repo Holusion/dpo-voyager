@@ -21,7 +21,7 @@ export default class ButtonGroup extends CustomElement
     @property({ type: Number })
     selectionIndex = -1;
 
-    protected observer = new MutationObserver(this.onObserver);
+    protected observer = new MutationObserver(mutations => this.onObserver(mutations));
     protected selectedButton: Button = null;
 
     constructor()

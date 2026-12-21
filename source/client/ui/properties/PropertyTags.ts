@@ -46,18 +46,7 @@ export default class PropertyTags extends PropertyBase
 
     protected update(changedProperties: PropertyValues): void
     {
-        if (changedProperties.has("property")) {
-            const previous = changedProperties.get("property") as Property;
-            if (previous) {
-                previous.off("value", this.onUpdate, this);
-                previous.off("change", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.property.on("value", this.onUpdate, this);
-                this.property.on("change", this.onUpdate, this);
-            }
-        }
-        else if(changedProperties.size === 0) {
+        if (changedProperties.size === 0) {
             this.inputValue = "";
         }
 

@@ -30,6 +30,7 @@ export default class PropertyView extends CustomElement
     property: Property = null;
 
     protected editButton: HTMLElement = null;
+    protected watches = this.watch(() => [ this.property ], this.onPropertyValue);
 
     constructor()
     {
@@ -40,16 +41,6 @@ export default class PropertyView extends CustomElement
     protected firstConnected()
     {
         this.classList.add("ff-property-view");
-    }
-
-    protected connected()
-    {
-        this.property.on("value", this.onPropertyValue, this);
-    }
-
-    protected disconnected()
-    {
-        this.property.off("value", this.onPropertyValue, this);
     }
 
     protected render()

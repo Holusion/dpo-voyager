@@ -47,6 +47,7 @@ export default class PropertyColor extends PropertyBase
     floating :boolean = true;
 
     protected color: Color = new Color();
+    protected colorWatch = this.watch(() => [ this.property ], this.onPropertyChange);
 
     get alphaEnabled(){
         return this.property.elementCount === 4;
@@ -75,12 +76,7 @@ export default class PropertyColor extends PropertyBase
             if (this.property.type !== "number" || 4 < this.property.elementCount ||this.property.elementCount < 3) {
                 throw new Error(`not a color property: '${this.property.path}'`);
             }
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onPropertyChange, this);
-            }
             if (this.property) {
-                this.property.on("value", this.onPropertyChange, this);
                 this.color.fromArray(this.property.value);
             }
         }

@@ -16,8 +16,8 @@
  */
 
 import CustomElement, { customElement, property, html } from "@ff/ui/CustomElement";
-import { styleMap } from "lit-html/directives/style-map";
-import { ifDefined } from "lit-html/directives/if-defined";
+import { styleMap } from "lit/directives/style-map.js";
+import { ifDefined } from "lit/directives/if-defined.js";
 
 ////////////////////////////////////////////////////////////////////////////////
 
