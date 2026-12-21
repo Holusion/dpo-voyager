@@ -462,31 +462,6 @@ export default class CHierarchy extends Component
         this.traverseUp(true, false, true, component => component.emit(childEvent));
     }
 
-    toJSON()
-    {
-        const json = super.toJSON();
-
-        if (this._children.length > 0) {
-            json.children = this._children.map(child => child.id);
-        }
-
-        return json;
-    }
-
-    referencesFromJSON(json: any)
-    {
-        super.referencesFromJSON(json);
-
-        const dict = this.system.components.getDictionary();
-
-        if (json.children) {
-            json.children.forEach(childId => {
-                const child = dict[childId] as CHierarchy;
-                this.addChild(child);
-            })
-        }
-    }
-
     /**
      * Returns a text representation of this object.
      * @returns {string}

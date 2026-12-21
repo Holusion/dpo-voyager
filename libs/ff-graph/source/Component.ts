@@ -552,44 +552,6 @@ export default class Component extends Publisher implements ILinkable
         this.outs.properties.forEach(prop => prop.dump(indent + "  OUT "));
     }
 
-    toJSON()
-    {
-        let json: any = {};
-
-        const jsonIns = this.ins.toJSON();
-        if (jsonIns) {
-            json.ins = jsonIns;
-        }
-        const jsonOuts = this.outs.toJSON();
-        if (jsonOuts) {
-            json.outs = jsonOuts;
-        }
-
-        return json;
-    }
-
-    fromJSON(json: any)
-    {
-        if (json.ins) {
-            this.ins.fromJSON(json.ins);
-        }
-        if (json.outs) {
-            this.outs.fromJSON(json.outs);
-        }
-    }
-
-    referencesFromJSON(json: any)
-    {
-        const dict = this.system.components.getDictionary();
-
-        if (json.ins) {
-            this.ins.linksFromJSON(json.ins, dict);
-        }
-        if (json.outs) {
-            this.outs.linksFromJSON(json.outs, dict);
-        }
-    }
-
     addCustomInput(path: string, schema: IPropertySchema, index?: number): Property
     {
         this.changed = true;

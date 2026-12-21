@@ -6,7 +6,6 @@
  */
 
 import { ITypedEvent } from "@ff/core/Publisher";
-import Commander from "@ff/core/Commander";
 import ObjectRegistry from "@ff/core/ObjectRegistry";
 
 import { types } from "../propertyTypes";
@@ -16,7 +15,6 @@ import Node, { INodeEvent, NodeOrType } from "../Node";
 import Graph from "../Graph";
 
 import CGraph from "./CGraph";
-import CController, { Actions } from "./CController";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -27,8 +25,6 @@ export interface IActiveGraphEvent extends ITypedEvent<"active-graph">
     previous: Graph;
     next: Graph;
 }
-
-export type SelectionActions = Actions<CSelection>;
 
 /**
  * Manages selection state for nodes and components.
@@ -41,9 +37,10 @@ export type SelectionActions = Actions<CSelection>;
  * - *<ComponentType>* - [[CSelection.selectedComponents]] emits an [[IComponentEvent]] if a component is selected/unselected.
  * - *<NodeType>* - [[CSelection.selectedNodes]] emits an [[INodeEvent]] if a node is selected/unselected.
  */
-export default class CSelection extends CController<CSelection>
+export default class CSelection extends Component
 {
     static readonly typeName: string = "CSelection";
+    static readonly isSystemSingleton: boolean = true;
 
     protected static readonly selOuts = {
         selNodeCount: types.Integer("Selection.Nodes"),
@@ -137,21 +134,6 @@ export default class CSelection extends CController<CSelection>
         this.system.components.off(Component, this.onSystemComponent, this);
 
         super.dispose();
-    }
-
-    createActions(commander: Commander)
-    {
-        return {
-            selectNode: commander.register({
-                name: "Select Node", do: this.selectNode, target: this
-            }),
-            selectComponent: commander.register({
-                name: "Select Component", do: this.selectComponent, target: this
-            }),
-            clearSelection: commander.register({
-                name: "Clear Selection", do: this.clearSelection, target: this
-            })
-        };
     }
 
     nodeContainsSelectedComponent(node: Node)

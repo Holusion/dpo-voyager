@@ -6,11 +6,10 @@
  */
 
 import isSubclass from "@ff/core/isSubclass";
-import { Dictionary } from "@ff/core/types";
 import Publisher, { ITypedEvent } from "@ff/core/Publisher";
 
 import { ValueType, canConvert } from "./convert";
-import PropertyGroup, { ILinkable } from "./PropertyGroup";
+import PropertyGroup from "./PropertyGroup";
 import PropertyLink from "./PropertyLink";
 import { schemas, types, IPropertySchema, IPropertyTemplate } from "./propertyTypes";
 
@@ -573,53 +572,6 @@ export default class Property<T = any> extends Publisher
     outLinkCount()
     {
         return this.outLinks.length;
-    }
-
-    toJSON()
-    {
-        let json: any = this.custom ? {
-            path: this.path,
-            schema: Object.assign({}, this.schema)
-        } : null;
-
-        if (!this.isOutput() && !this.hasMainInLinks() && !this.isDefault() && this.type !== "object") {
-            json = json || {};
-            json.value = this.value;
-        }
-
-        if (this.outLinks.length > 0) {
-            json = json || {};
-            json.links = this.outLinks.map(link => {
-                const jsonLink: any = {
-                    id: link.destination._group.linkable.id,
-                    key: link.destination.key
-                };
-                if (link.sourceIndex >= 0) {
-                    jsonLink.srcIndex = link.sourceIndex;
-                }
-                if (link.destinationIndex >= 0) {
-                    jsonLink.dstIndex = link.destinationIndex;
-                }
-                return jsonLink;
-            });
-        }
-
-        return json;
-    }
-
-    fromJSON(json: any, linkableDict: Dictionary<ILinkable>)
-    {
-        if (json.value !== undefined) {
-            this.value = json.value;
-        }
-
-        if (json.links !== undefined) {
-            json.links.forEach(link => {
-                const target = linkableDict[link.id];
-                const property = target.ins[link.key];
-                property.linkFrom(this, link.srcIndex, link.dstIndex);
-            });
-        }
     }
 
     /**

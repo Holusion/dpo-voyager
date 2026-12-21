@@ -114,24 +114,6 @@ export default class System extends Publisher
         return undefined;
     }
 
-    /**
-     * Serializes the content of the system, ready to be stringified.
-     */
-    toJSON()
-    {
-        return this.graph.toJSON();
-    }
-
-    /**
-     * Deserializes the given JSON object.
-     * @param json
-     */
-    fromJSON(json)
-    {
-        this.graph.clear();
-        this.graph.fromJSON(json);
-    }
-
     toString(verbose: boolean = false)
     {
         const nodes = this.nodes.getArray();

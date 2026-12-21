@@ -247,36 +247,4 @@ export default class PropertyGroup extends Publisher
         this.properties.forEach(property => property.unlink());
     }
 
-    toJSON()
-    {
-        let json: any = null;
-
-        this.properties.forEach(property => {
-            const jsonProp = property.toJSON();
-            if (jsonProp) {
-                json = json || {};
-                json[property.key] = jsonProp;
-            }
-        });
-
-        return json;
-    }
-
-    fromJSON(json: any)
-    {
-        Object.keys(json).forEach(key => {
-            const jsonProp = json[key];
-            if (jsonProp.schema) {
-                const property = new Property(jsonProp.path, jsonProp.schema, /* custom */ true);
-                this.addProperty(property, key);
-            }
-        });
-    }
-
-    linksFromJSON(json: any, linkableDict: Dictionary<ILinkable>)
-    {
-        Object.keys(json).forEach(key => {
-            this[key].fromJSON(json[key], linkableDict);
-        });
-    }
 }
