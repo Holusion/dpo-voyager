@@ -33,7 +33,7 @@ export default class System extends Publisher
         this.registry = registry || new TypeRegistry();
 
         // create the main graph and activate it by default
-        this.graph = new Graph(this, null);
+        this.graph = new Graph(this);
         this.graph.activate();
     }
 

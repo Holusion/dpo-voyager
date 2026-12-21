@@ -49,6 +49,7 @@ export default class SceneView extends SystemView
     protected resizeObserver: ResizeObserver = null;
 
     protected pointerEventsEnabled: boolean = false;
+    private document: CVDocument = null;
     protected measuring: boolean = false;
 
     getView() : RenderQuadView
@@ -266,21 +267,26 @@ export default class SceneView extends SystemView
         }
     }
 
+    /** Follows the active document's settings; see onDocumentDeactivate. */
     protected onDocumentActivate()
     {
-        const activeDoc = this.system.getMainComponent(CVDocumentProvider).activeComponent;
-        activeDoc.setup.navigation.ins.pointerEnabled.on("value", this.enablePointerEvents, this);
-        activeDoc.setup.navigation.ins.keyNavActive.on("value", this.onKeyboardNavigation, this);
-        activeDoc.setup.tape.ins.enabled.on("value", this.onMeasure, this);
-        activeDoc.ins.active.on("value", () => this.onDocumentDeactivate(activeDoc), this);
+        this.onDocumentDeactivate(this.document);
+        const document = this.document = this.system.getMainComponent(CVDocumentProvider).activeComponent;
+        if (document) {
+            document.setup.navigation.ins.pointerEnabled.on("value", this.enablePointerEvents, this);
+            document.setup.navigation.ins.keyNavActive.on("value", this.onKeyboardNavigation, this);
+            document.setup.tape.ins.enabled.on("value", this.onMeasure, this);
+        }
     }
 
     protected onDocumentDeactivate(doc: CVDocument)
     {
-        doc.setup.navigation.ins.pointerEnabled.off("value", this.enablePointerEvents, this);
-        doc.setup.navigation.ins.keyNavActive.off("value", this.onKeyboardNavigation, this);
-        doc.setup.tape.ins.enabled.off("value", this.onMeasure, this);
-        doc.ins.active.off("value", this.onDocumentDeactivate, this);
+        if (doc && doc === this.document) {
+            doc.setup.navigation.ins.pointerEnabled.off("value", this.enablePointerEvents, this);
+            doc.setup.navigation.ins.keyNavActive.off("value", this.onKeyboardNavigation, this);
+            doc.setup.tape.ins.enabled.off("value", this.onMeasure, this);
+            this.document = null;
+        }
     }
 
     /*protected onResize()

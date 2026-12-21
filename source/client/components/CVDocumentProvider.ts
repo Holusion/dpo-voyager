@@ -108,19 +108,6 @@ export default class CVDocumentProvider extends CComponentProvider<CVDocument>
         }
     }
 
-    protected activateComponent(document: CVDocument)
-    {
-        document.ins.visible.setValue(true);
-        document.ins.active.setValue(true);
-    }
-
-    protected deactivateComponent(document: CVDocument)
-    {
-        document.ins.visible.setValue(false);
-        document.ins.active.setValue(false);
-
-    }
-
     protected onActiveComponent(previous: CVDocument, next: CVDocument)
     {
         this.outs.activeDocument.setValue(next);

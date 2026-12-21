@@ -23,6 +23,7 @@ import CVScene from "../components/CVScene";
 import CVSetup from "../components/CVSetup";
 import CVMeta from "../components/CVMeta";
 import Component from "@ff/graph/Component";
+import CScene from "@ff/scene/components/CScene";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -36,7 +37,9 @@ export default class NVScene extends NVNode
 
     createComponents()
     {
-        this.createComponent(CVScene);
+        // The document's scene goes under the master scene before its setup looks for it.
+        const scene = this.createComponent(CVScene);
+        this.getMainComponent(CScene, true)?.addChild(scene);
         this.createComponent(CVSetup);
         this.createComponent(CVMeta);
     }

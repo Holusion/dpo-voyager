@@ -81,7 +81,7 @@ export function createStory(data: IDocument): IStory
     // generating an environment map needs a WebGL renderer
     document.setup.environment.ins.enabled.setValue(false);
     // there is no geometry to load
-    document.innerComponents.getArray(CVModel2).forEach(model => model.ins.autoLoad.setValue(false));
+    document.getGraphComponents(CVModel2).forEach(model => model.ins.autoLoad.setValue(false));
 
     const pulse = system.getMainComponent(CPulse);
     let milliseconds = Date.now();

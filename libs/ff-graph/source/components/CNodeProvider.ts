@@ -8,19 +8,9 @@
 import Component, { ITypedEvent, types } from "../Component";
 import Node, { NodeOrType } from "../Node";
 
-import CGraph from "./CGraph";
 import CSelection, { INodeEvent, IComponentEvent } from "./CSelection";
 
 ////////////////////////////////////////////////////////////////////////////////
-
-export enum ENodeScope {
-    // Components in the given scoped graph.
-    Graph,
-    // Nodes in the main graph.
-    Main,
-    // All nodes in the system.
-    System,
-}
 
 /**
  * Emitted by [[CNodeProvider]] if the active node changes.
@@ -41,8 +31,8 @@ export interface IScopedNodesEvent extends ITypedEvent<"scoped-nodes">
 }
 
 /**
- * Defines a scope of nodes. Exactly one node can be the active node. The scope
- * of candidate nodes is definable. The active node can be driven by the current selection.
+ * Provides the nodes of the given type in the graph. Exactly one node can be the active node.
+ * The active node can be driven by the current selection.
  *
  * ### Events
  * - *"active-node"* - Emits [[IActiveNodeEvent]] if the active node changes.
@@ -56,8 +46,6 @@ export default class CNodeProvider<T extends Node = Node> extends Component
     static readonly followComponentSelection: boolean = false;
     static readonly retainSelection: boolean = true;
 
-    private _scope: ENodeScope = ENodeScope.Graph;
-    private _scopedGraph: CGraph = null;
     private _activeNode: T = null;
 
     get nodeType() {
@@ -76,42 +64,8 @@ export default class CNodeProvider<T extends Node = Node> extends Component
         return (this.constructor as typeof CNodeProvider).retainSelection;
     }
 
-    get scope() {
-        return this._scope;
-    }
-    set scope(scope: ENodeScope) {
-        this._scope = scope;
-        if (this._activeNode && !this.isNodeInScope(this._activeNode)) {
-            this.activeNode = null;
-        }
-    }
-    
-    get scopedGraph() {
-        return this._scopedGraph;
-    }
-    set scopedGraph(graphComponent: CGraph) {
-        if (graphComponent !== this._scopedGraph) {
-            this._scopedGraph = graphComponent;
-
-            if (this._activeNode && !this.isNodeInScope(this._activeNode)) {
-                this.activeNode = null;
-            }
-
-            this.onScopedNodes();
-            this.emit<IScopedNodesEvent>({ type: "scoped-nodes" });
-        }
-    }
-
     get scopedNodes() {
-        switch (this._scope) {
-            case ENodeScope.Graph:
-                const graph = this._scopedGraph ? this._scopedGraph.innerGraph : this.graph;
-                return graph.getNodes(this.nodeType) as T[];
-            case ENodeScope.Main:
-                return this.getMainNodes(this.nodeType) as T[];
-            case ENodeScope.System:
-                return this.getSystemNodes(this.nodeType) as T[];
-        }
+        return this.graph.getNodes(this.nodeType) as T[];
     }
     get activeNode() {
         return this._activeNode;
@@ -228,20 +182,6 @@ export default class CNodeProvider<T extends Node = Node> extends Component
 
     protected isNodeInScope(node: Node)
     {
-        if (!node.is(this.nodeType)) {
-            return false;
-        }
-
-        switch (this._scope) {
-            case ENodeScope.Graph:
-                const graph = this._scopedGraph ? this._scopedGraph.innerGraph : this.graph;
-                return node.graph === graph;
-            case ENodeScope.Main:
-                return node.graph === this.system.graph;
-            case ENodeScope.System:
-                return true;
-        }
-
-        return false;
+        return node.is(this.nodeType);
     }
 }

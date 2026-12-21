@@ -255,10 +255,10 @@ Version: ${ENV_VERSION}
 
     reloadDocument()
     {
-        const oldDocument = this.documentProvider.activeComponent;
+        // Documents share the system graph: the old one goes before the new one looks up its nodes.
+        this.documentProvider.activeComponent?.dispose();
         this.documentProvider.createDocument(documentTemplate as any);
         this.evaluateProps();
-        oldDocument?.dispose();
     }
 
     loadModel(modelPath: string, quality: string)

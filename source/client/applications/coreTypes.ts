@@ -17,7 +17,6 @@
 
 // LIBRARY COMPONENTS //////////////////////////////////////////////////////////
 
-import CGraph from "@ff/graph/components/CGraph";
 import CPulse from "@ff/graph/components/CPulse";
 import CComponentProvider from "@ff/graph/components/CComponentProvider";
 import CNodeProvider from "@ff/graph/components/CNodeProvider";
@@ -101,7 +100,6 @@ export const lightTypes = [
 ] as const;
 
 const types = [
-    CGraph,
     CPulse,
     CComponentProvider,
     CNodeProvider,

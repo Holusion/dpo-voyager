@@ -73,7 +73,7 @@ export default class CVImagePlane extends CVModel2
 
     dispose()
     {
-        this._material.map.dispose();
+        this._material.map?.dispose();
         this._material.dispose();
         this._geometry.dispose();
         super.dispose();

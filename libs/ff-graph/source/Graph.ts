@@ -14,14 +14,12 @@ import Node, { NodeOrType } from "./Node";
 import System from "./System";
 
 import CHierarchy from "./components/CHierarchy";
-import CGraph from "./components/CGraph";
 import ObjectRegistry from "@ff/core/ObjectRegistry";
 
 ////////////////////////////////////////////////////////////////////////////////
 
 /**
  * Graph in a graph/node/component system. A graph contains a collection of nodes.
- * Graphs can be nested, i.e. a graph can be a subgraph of another graph, the parent graph.
  *
  * ### See also
  * - [[Component]]
@@ -32,15 +30,11 @@ export default class Graph extends Publisher
 {
     /** The system this graph belongs to. */
     readonly system: System;
-    /** For subgraphs: the parent component. For the root graph (system graph), this is null. */
-    readonly parent: CGraph;
 
     /** Collection of all nodes in this graph. */
     readonly nodes = new ObjectRegistry<Node>(Node);
     /** Collection of all components in this graph. */
     readonly components = new ObjectRegistry<Component>(Component);
-    /** List of root hierarchy components in this graph. */
-    readonly roots: CHierarchy[] = [];
 
     private _sorter = new LinkableSorter();
     private _sortRequested = true;
@@ -51,14 +45,12 @@ export default class Graph extends Publisher
     /**
      * Creates a new graph instance.
      * @param system System this graph belongs to.
-     * @param parent Optional parent component of this graph.
      */
-    constructor(system: System, parent: CGraph | null)
+    constructor(system: System)
     {
         super({ knownEvents: false });
 
         this.system = system;
-        this.parent = parent;
     }
 
     get isActive() {
@@ -316,10 +308,8 @@ export default class Graph extends Publisher
     {
         this._sortedList = this._sorter.sort(this.components.getArray()) as Component[];
 
-        const name = this.parent ? this.parent.name || this.parent.typeName : "System";
-
         if (ENV_DEVELOPMENT) {
-            console.log("Graph.sort - %s: sorted %s components", name, this._sortedList.length);
+            console.log("Graph.sort - sorted %s components", this._sortedList.length);
             //this._sortedList.forEach((comp, index) => console.log("#%s - %s (node: %s)", index, comp.displayName, comp.node.displayName));
         }
     }
@@ -537,23 +527,5 @@ export default class Graph extends Publisher
     {
         this.system._removeComponentTag(tag, component);
         this.components.removeByTag(tag, component);
-    }
-
-    _addRoot(component: CHierarchy)
-    {
-        this.roots.push(component);
-
-        if (this.parent) {
-            this.parent.onAddInnerRoot(component);
-        }
-    }
-
-    _removeRoot(component: CHierarchy)
-    {
-        if (this.parent) {
-            this.parent.onRemoveInnerRoot(component);
-        }
-
-        this.roots.splice(this.roots.indexOf(component), 1);
     }
 }

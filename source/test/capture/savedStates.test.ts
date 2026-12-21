@@ -55,7 +55,7 @@ describe("Saved states", function() {
             story = createStory(data);
             const setup = story.document.setup;
             machine = setup.snapshots;
-            const model = story.document.innerComponents.getArray(CVModel2)[0];
+            const model = story.document.getGraphComponents(CVModel2)[0];
             view = model.getComponent(CVAnnotationView);
             a1 = view.getAnnotationById("a1");
             settle();
@@ -95,7 +95,7 @@ describe("Saved states", function() {
             const viewId = a1.data.viewId;
             story = createStory(story.document.deflateDocument());
             machine = story.document.setup.snapshots;
-            const loaded = story.document.innerComponents.getArray(CVModel2)[0].getComponent(CVAnnotationView);
+            const loaded = story.document.getGraphComponents(CVModel2)[0].getComponent(CVAnnotationView);
             story.update();
             expect(loaded.getAnnotationById("a1").data.viewId).to.equal(viewId);
 
@@ -114,7 +114,7 @@ describe("Saved states", function() {
             ]));
             machine = story.document.setup.snapshots;
             tours = story.document.setup.tours;
-            const modelB = story.document.innerComponents.getArray(CVModel2).find(model => model.node.name === "Model B");
+            const modelB = story.document.getGraphComponents(CVModel2).find(model => model.node.name === "Model B");
             settle();
 
             // a tour of models, as the tours task records it: its step hides model B
@@ -148,7 +148,7 @@ describe("Saved states", function() {
 
         it("are saved, whether an action plays them or not", function() {
             // a state hiding model A, as the state panel creates it
-            const model = story.document.innerComponents.getArray(CVModel2)[0];
+            const model = story.document.getGraphComponents(CVModel2)[0];
             const state: IDeltaState = {
                 id: "d1", values: [ false ], curve: EEasingCurve.EaseOutQuad, duration: 1.5, threshold: 0.5,
                 title: "State1", paths: [ model.id + "/" + model.ins.visible.key ],

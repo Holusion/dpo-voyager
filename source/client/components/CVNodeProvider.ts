@@ -18,13 +18,11 @@
 import { Node, types } from "@ff/graph/Component";
 
 import CNodeProvider, {
-    ENodeScope,
     IActiveNodeEvent as _IActiveNodeEvent,
     IScopedNodesEvent,
 } from "@ff/graph/components/CNodeProvider";
 
 import NVNode from "../nodes/NVNode";
-import CVDocumentProvider, { IActiveDocumentEvent } from "./CVDocumentProvider";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -44,34 +42,6 @@ export default class CVNodeProvider extends CNodeProvider<NVNode>
     };
 
     outs = this.addOutputs(CVNodeProvider.outs);
-
-    constructor(node: Node, id: string)
-    {
-        super(node, id);
-
-        this.scope = ENodeScope.Graph;
-    }
-
-    protected get documentProvider() {
-        return this.getComponent(CVDocumentProvider);
-    }
-
-    create()
-    {
-        super.create();
-        this.documentProvider.on<IActiveDocumentEvent>("active-component", this.onActiveDocument, this);
-    }
-
-    dispose()
-    {
-        this.documentProvider.off<IActiveDocumentEvent>("active-component", this.onActiveDocument, this);
-        super.dispose();
-    }
-
-    protected onActiveDocument(event: IActiveDocumentEvent)
-    {
-        this.scopedGraph = event.next;
-    }
 
     protected onActiveNode(previous: NVNode, next: NVNode)
     {

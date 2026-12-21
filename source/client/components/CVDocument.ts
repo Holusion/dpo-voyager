@@ -19,7 +19,6 @@ import download from "@ff/browser/download";
 
 import Component, { IComponentEvent, Node, types } from "@ff/graph/Component";
 
-import CRenderGraph from "@ff/scene/components/CRenderGraph";
 import { Dictionary } from "@ff/core/types";
 
 import { IDocument } from "client/schema/document";
@@ -44,10 +43,10 @@ export { IDocument, INodeComponents };
 
 
 /**
- * A Voyager document is a special kind of graph. Its inner graph has a standard structure, and it can
- * be serialized to and from an IDocument structure which is compatible with a glTF document.
+ * A Voyager document: a scene node and the node tree below it, under the master scene. It can be
+ * serialized to and from an IDocument structure which is compatible with a glTF document.
  */
-export default class CVDocument extends CRenderGraph
+export default class CVDocument extends Component
 {
     static readonly typeName: string = "CVDocument";
 
@@ -59,6 +58,7 @@ export default class CVDocument extends CRenderGraph
     protected titles: Dictionary<string> = {};
     protected intros: Dictionary<string> = {};
     protected _meta: CVMeta = null;
+    private _root: NVScene = null;
 
     protected static readonly ins = {
         dumpJson: types.Event("Document.DumpJSON"),
@@ -75,26 +75,14 @@ export default class CVDocument extends CRenderGraph
         intro: types.String("Document.Intro", ""),
     };
 
-    ins = this.addInputs<CRenderGraph, typeof CVDocument.ins>(CVDocument.ins);
-    outs = this.addOutputs<CRenderGraph, typeof CVDocument.outs>(CVDocument.outs);
-
-    constructor(node: Node, id: string)
-    {
-        super(node, id);
-
-        // create root scene node with features component
-        this.innerGraph.createCustomNode(NVScene);
-
-        // document is inactive and hidden, unless it becomes the active document
-        this.ins.active.setValue(false);
-        this.ins.visible.setValue(false);
-    }
+    ins = this.addInputs(CVDocument.ins);
+    outs = this.addOutputs(CVDocument.outs);
 
     get root() {
-        return this.innerNodes.get(NVScene);
+        return this._root;
     }
     get setup() {
-        return this.innerComponents.get(CVSetup);
+        return this._root.setup;
     }
     get assetPath() {
         return this.outs.assetPath.value;
@@ -118,21 +106,26 @@ export default class CVDocument extends CRenderGraph
     create()
     {
         super.create();
-        this.innerGraph.components.on(CVMeta, this.onMetaComponent, this);
+        this._root = this.graph.createCustomNode(NVScene);
+        this.graph.components.on(CVMeta, this.onMetaComponent, this);
         this.setup.language.outs.activeLanguage.on("value", this.onLanguageUpdate, this);
     }
 
     dispose()
     {
         this.setup.language.outs.activeLanguage.off("value", this.onLanguageUpdate, this);
-        this.innerGraph.components.off(CVMeta, this.onMetaComponent, this);
+        this.graph.components.off(CVMeta, this.onMetaComponent, this);
+        // The scene's nodes go first: they use the setup's components while they dispose.
+        // The root goes last: views read the setup when told the document goes.
+        const root = this._root;
+        root.scene.children.slice().forEach(child => child.node.dispose());
         super.dispose();
+        root.dispose();
+        this._root = null;
     }
 
     update(context)
     {
-        super.update(context);
-
         const { ins, outs } = this;
 
         if (ins.dumpJson.changed) {
@@ -143,7 +136,7 @@ export default class CVDocument extends CRenderGraph
         }
         if (ins.dumpTree.changed) {
             console.log("-------------------- VOYAGER DOCUMENT --------------------");
-            this.dump();
+            this._root.dump();
         }
 
         if (ins.download.changed) {
@@ -207,9 +200,6 @@ export default class CVDocument extends CRenderGraph
         this.onMetaComponent({ type: "CVMeta", object: this.root.meta, add: true, remove: false });
 
         let parent = (typeof mergeParent === "object" ? mergeParent : this.root);
-        if (parent.graph !== this.innerGraph) {
-            throw new Error("invalid parent node");
-        }
 
         const pathMap = new Map<string, Component>();
 
@@ -220,7 +210,7 @@ export default class CVDocument extends CRenderGraph
             // if we append to a node, skip the document's root scene and append the scene's child nodes
             const rootIndices = documentData.scenes[documentData.scene].nodes;
             rootIndices.forEach(rootIndex => {
-                const rootNode = this.innerGraph.createCustomNode(NVNode);
+                const rootNode = this.graph.createCustomNode(NVNode);
                 parent.transform.addChild(rootNode.transform);
                 rootNode.fromDocument(documentData, rootIndex, pathMap);
             });
@@ -236,15 +226,8 @@ export default class CVDocument extends CRenderGraph
 
     appendModel(assetPath: string, quality?: EDerivativeQuality | string, parent?: NVNode | NVScene) : CVModel2
     {
-        if (parent && parent.graph !== this.innerGraph) {
-            throw new Error("invalid parent node");
-        }
-        if (this.isEmpty()) {
-            throw new Error("empty document, can't append model");
-        }
-
         parent = parent || this.root;
-        const modelNode = this.innerGraph.createCustomNode(NVNode);
+        const modelNode = this.graph.createCustomNode(NVNode);
         parent.transform.addChild(modelNode.transform);
         modelNode.createModel();
 
@@ -256,15 +239,8 @@ export default class CVDocument extends CRenderGraph
 
     appendGeometry(geoPath: string, colorMapPath?: string, occlusionMapPath?: string, normalMapPath?: string, quality?: EDerivativeQuality | string, parent?: NVNode | NVScene)
     {
-        if (parent && parent.graph !== this.innerGraph) {
-            throw new Error("invalid parent node");
-        }
-        if (this.isEmpty()) {
-            throw new Error("empty document, can't append geometry");
-        }
-
         parent = parent || this.root;
-        const modelNode = this.innerGraph.createCustomNode(NVNode);
+        const modelNode = this.graph.createCustomNode(NVNode);
         parent.transform.addChild(modelNode.transform);
         modelNode.createModel();
 
@@ -274,10 +250,6 @@ export default class CVDocument extends CRenderGraph
 
     deflateDocument(components?: INodeComponents): IDocument
     {
-        if (this.isEmpty()) {
-            throw new Error("empty document, can't serialize");
-        }
-
         const document: IDocument = {
             asset: {
                 type: CVDocument.mimeType,

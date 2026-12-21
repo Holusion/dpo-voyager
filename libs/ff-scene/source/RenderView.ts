@@ -256,7 +256,7 @@ export default class RenderView extends Publisher implements IManip
 
                 const hierarchy = component.getComponent(CHierarchy);
                 if (!viewEvent.stopPropagation && hierarchy) {
-                    hierarchy.propagateUp(false, true, viewEvent);
+                    hierarchy.propagateUp(false, viewEvent);
                 }
             }
 
@@ -293,7 +293,7 @@ export default class RenderView extends Publisher implements IManip
 
                 const hierarchy = component.getComponent(CHierarchy);
                 if (!viewEvent.stopPropagation && hierarchy) {
-                    hierarchy.propagateUp(false, true, viewEvent);
+                    hierarchy.propagateUp(false, viewEvent);
                 }
             }
 
@@ -331,7 +331,7 @@ export default class RenderView extends Publisher implements IManip
 
                 const hierarchy = component.getComponent(CHierarchy);
                 if (!viewEvent.stopPropagation && hierarchy) {
-                    hierarchy.propagateUp(false, true, viewEvent);
+                    hierarchy.propagateUp(false, viewEvent);
                 }
             }
 

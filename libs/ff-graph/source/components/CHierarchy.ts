@@ -9,7 +9,6 @@ import { IPropagatingEvent, ITypedEvent } from "@ff/core/Publisher";
 
 import Component, { ComponentOrType, IComponentEvent, types } from "../Component";
 import Node, { NodeOrType } from "../Node";
-import CGraph from "./CGraph";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -147,8 +146,6 @@ export default class CHierarchy extends Component
     {
         super.create();
 
-        this.graph._addRoot(this);
-
         this.node.components.on(Component, this.onComponent, this);
     }
 
@@ -163,8 +160,6 @@ export default class CHierarchy extends Component
         if (this._parent) {
             this._parent.removeChild(this);
         }
-
-        this.graph._removeRoot(this);
 
         super.dispose();
     }
@@ -186,8 +181,7 @@ export default class CHierarchy extends Component
     /**
      * Returns a component from the parent node of the node of this component.
      * @param componentOrType
-     * @param recursive If true, extends search to entire chain of ancestors,
-     * including parent graphs.
+     * @param recursive If true, extends search to entire chain of ancestors.
      */
     getParentComponent<T extends Component>(componentOrType: ComponentOrType<T>, recursive: boolean): T | undefined
     {
@@ -195,12 +189,6 @@ export default class CHierarchy extends Component
 
         while(true) {
             parent = parent._parent;
-
-            // if at root, continue search at parent graph
-            if (!parent) {
-                const parentGraphComponent = this.graph.parent;
-                parent = parentGraphComponent ? parentGraphComponent.components.get(CHierarchy) : undefined;
-            }
             if (!parent) {
                 return undefined;
             }
@@ -222,12 +210,6 @@ export default class CHierarchy extends Component
 
         while(true) {
             parent = parent._parent;
-
-            // if at root, continue search at parent graph
-            if (!parent) {
-                const parentGraphComponent = this.graph.parent;
-                parent = parentGraphComponent ? parentGraphComponent.components.get(CHierarchy) : undefined;
-            }
             if (!parent) {
                 return undefined;
             }
@@ -288,10 +270,9 @@ export default class CHierarchy extends Component
      * for each visited component.
      * @param includeThis Includes this component in traversal.
      * @param includeSiblings For each hierarchy component, executes callback for all sibling components in the same node.
-     * @param acrossGraphs When arriving at the root hierarchy component, continues traversal at the parent graph.
      * @param callback The callback function to execute for each visited component.
      */
-    traverseUp(includeThis: boolean, includeSiblings: boolean, acrossGraphs: boolean, callback: (component: Component) => boolean)
+    traverseUp(includeThis: boolean, includeSiblings: boolean, callback: (component: Component) => boolean)
     {
         if (includeThis) {
             if (includeSiblings) {
@@ -307,15 +288,8 @@ export default class CHierarchy extends Component
             }
         }
 
-        let parent = this._parent;
-
-        if (!parent && acrossGraphs) {
-            const graphComponent = this.node.graph.parent;
-            parent = graphComponent ? graphComponent.getComponent(CHierarchy, true) : null;
-        }
-
-        if (parent) {
-            parent.traverseUp(true, includeSiblings, acrossGraphs, callback);
+        if (this._parent) {
+            this._parent.traverseUp(true, includeSiblings, callback);
         }
     }
 
@@ -324,10 +298,9 @@ export default class CHierarchy extends Component
      * for each visited component.
      * @param includeThis Includes this component in traversal.
      * @param includeSiblings For each hierarchy component, executes callback for all sibling components in the same node.
-     * @param acrossGraphs Includes subgraphs in traversal.
      * @param callback The callback function to execute for each visited component.
      */
-    traverseDown(includeThis: boolean, includeSiblings: boolean, acrossGraphs: boolean, callback: (component: Component) => boolean)
+    traverseDown(includeThis: boolean, includeSiblings: boolean, callback: (component: Component) => boolean)
     {
         if (includeThis) {
             if (includeSiblings) {
@@ -343,19 +316,9 @@ export default class CHierarchy extends Component
             }
         }
 
-        if (acrossGraphs) {
-            const graphs = this.node.components.getArray(CGraph);
-            for (let i = 0, n = graphs.length; i < n; ++i) {
-                const innerRoots = graphs[i].innerRoots;
-                for (let j = 0, m = innerRoots.length; j < m; ++j) {
-                    innerRoots[j].traverseDown(true, includeSiblings, acrossGraphs, callback);
-                }
-            }
-        }
-
         const children = this._children;
         for (let i = 0, n = children.length; i < n; ++i) {
-            children[i].traverseDown(true, includeSiblings, acrossGraphs, callback);
+            children[i].traverseDown(true, includeSiblings, callback);
         }
     }
 
@@ -363,12 +326,11 @@ export default class CHierarchy extends Component
      * Emits the given event on this component and on all parent components.
      * Stops propagation as soon as `stopPropagation` is set to true on the event.
      * @param includeSiblings Also emits the event on all sibling components in the same node.
-     * @param acrossGraphs When arriving at the root hierarchy component, continues traversal at the parent graph.
      * @param event The event to be emitted.
      */
-    propagateUp(includeSiblings: boolean, acrossGraphs: boolean, event: IPropagatingEvent<string>)
+    propagateUp(includeSiblings: boolean, event: IPropagatingEvent<string>)
     {
-        this.traverseUp(true, includeSiblings, acrossGraphs, component => {
+        this.traverseUp(true, includeSiblings, component => {
             component.emit(event);
             return event.stopPropagation;
         });
@@ -378,12 +340,11 @@ export default class CHierarchy extends Component
      * Emits the given event on this component and on all child components.
      * Stops propagation as soon as `stopPropagation` is set to true on the event.
      * @param includeSiblings Also emits the event on all sibling components in the same node.
-     * @param acrossGraphs Includes subgraphs in traversal.
      * @param event The event to be emitted.
      */
-    propagateDown(includeSiblings: boolean, acrossGraphs: boolean, event: IPropagatingEvent<string>)
+    propagateDown(includeSiblings: boolean, event: IPropagatingEvent<string>)
     {
-        this.traverseDown(true, includeSiblings, acrossGraphs, component => {
+        this.traverseDown(true, includeSiblings, component => {
             component.emit(event);
             return event.stopPropagation;
         });
@@ -409,14 +370,12 @@ export default class CHierarchy extends Component
         component._parent = this;
         this._children.push(component);
 
-        this.graph._removeRoot(component);
-
         const event: IHierarchyEvent = {
             type: "hierarchy", add: true, remove: false, parent: this, child: component
         };
 
-        this.traverseUp(true, false, true, component => component.emit(event));
-        this.traverseDown(false, false, true, component => component.emit(event));
+        this.traverseUp(true, false, component => component.emit(event));
+        this.traverseDown(false, false, component => component.emit(event));
         this.system.emit<IHierarchyEvent>(event);
     }
 
@@ -435,15 +394,13 @@ export default class CHierarchy extends Component
             type: "hierarchy", add: false, remove: true, parent: this, child: component
         };
 
-        this.traverseUp(true, false, true, component => component.emit(event));
-        this.traverseDown(false, false, true, component => component.emit(event));
+        this.traverseUp(true, false, component => component.emit(event));
+        this.traverseDown(false, false, component => component.emit(event));
         this.system.emit<IHierarchyEvent>(event);
 
         const index = this._children.indexOf(component);
         this._children.splice(index, 1);
         component._parent = null;
-
-        this.graph._addRoot(component);
     }
 
     protected onComponent(event: IComponentEvent)
@@ -459,7 +416,7 @@ export default class CHierarchy extends Component
             component: event.object
         };
 
-        this.traverseUp(true, false, true, component => component.emit(childEvent));
+        this.traverseUp(true, false, component => component.emit(childEvent));
     }
 
     /**

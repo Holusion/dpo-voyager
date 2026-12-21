@@ -8,7 +8,6 @@
 import Component, { ComponentOrType, ITypedEvent } from "../Component";
 
 import Node from "../Node";
-import CGraph from "./CGraph";
 import CSelection, { INodeEvent, IComponentEvent } from "./CSelection";
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -16,10 +15,6 @@ import CSelection, { INodeEvent, IComponentEvent } from "./CSelection";
 export enum EComponentScope {
     // Components in the given scoped node.
     Node,
-    // Components in the given scoped graph.
-    Graph,
-    // Components in the main graph.
-    Main,
     // All components in the system.
     System,
 }
@@ -60,7 +55,6 @@ export default class CComponentProvider<T extends Component = Component> extends
 
     private _scope: EComponentScope = EComponentScope.Node;
     private _scopedNode: Node = null;
-    private _scopedGraph: CGraph = null;
     private _activeComponent: T = null;
 
     get componentType() {
@@ -105,35 +99,9 @@ export default class CComponentProvider<T extends Component = Component> extends
         }
     }
 
-    get scopedGraph() {
-        return this._scopedGraph;
-    }
-    set scopedGraph(graphComponent: CGraph) {
-        if (graphComponent !== this._scopedGraph) {
-            this._scopedGraph = graphComponent;
-
-            if (this._activeComponent && !this.isComponentInScope(this._activeComponent)) {
-                this.activeComponent = null;
-            }
-
-            this.onScopedComponents();
-            this.emit<IScopedComponentsEvent>({ type: "scoped-components" });
-        }
-    }
-
     get scopedComponents() {
-        switch (this._scope) {
-            case EComponentScope.Node:
-                const node = this._scopedNode || this.node;
-                return node.getComponents(this.componentType) as T[];
-            case EComponentScope.Graph:
-                const graph = this._scopedGraph ? this._scopedGraph.innerGraph : this.graph;
-                return graph.getComponents(this.componentType) as T[];
-            case EComponentScope.Main:
-                return this.getMainComponents(this.componentType) as T[];
-            case EComponentScope.System:
-                return this.getSystemComponents(this.componentType) as T[];
-        }
+        const scope = this._scope === EComponentScope.Node ? this._scopedNode || this.node : this.graph;
+        return scope.getComponents(this.componentType) as T[];
     }
 
     get activeComponent() {
@@ -259,35 +227,11 @@ export default class CComponentProvider<T extends Component = Component> extends
             return false;
         }
 
-        switch (this._scope) {
-            case EComponentScope.Node:
-                const node = this._scopedNode || this.node;
-                return component.node === node;
-            case EComponentScope.Graph:
-                const graph = this._scopedGraph ? this._scopedGraph.innerGraph : this.graph;
-                return component.graph === graph;
-            case EComponentScope.Main:
-                return component.graph === this.system.graph;
-            case EComponentScope.System:
-                return true;
-        }
-
-        return false;
+        return this.isNodeInScope(component.node);
     }
 
     protected isNodeInScope(node: Node)
     {
-        switch (this._scope) {
-            case EComponentScope.Node:
-                const scopedNode = this._scopedNode || this.node;
-                return node === scopedNode;
-            case EComponentScope.Graph:
-                const graph = this._scopedGraph ? this._scopedGraph.innerGraph : this.graph;
-                return node.graph === graph;
-            case EComponentScope.Main:
-                return node.graph === this.system.graph;
-            case EComponentScope.System:
-                return true;
-        }
+        return this._scope !== EComponentScope.Node || node === (this._scopedNode || this.node);
     }
 }

@@ -68,7 +68,7 @@ export default class CVLightTool extends CVTool
 
     protected onActiveDocument(previous: CVDocument, next: CVDocument)
     {
-        this.lights = next ? next.getInnerComponents(CLight).filter((light) => light.ins.enabled.value) : [];
+        this.lights = next ? next.getGraphComponents(CLight).filter((light) => light.ins.enabled.value) : [];
         this.ins.light.setOptions(this.lights.map(light => light.ins.name.value));
         this.outs.light.setValue(this.lights[this.ins.light.getValidatedValue()] ?? null);
 
@@ -166,10 +166,10 @@ export class LightToolView extends ToolView<CVLightTool>
     {
         if (previous) {
             previous.setup.navigation.ins.lightsFollowCamera.off("value", this.onUpdate, this);
-            previous.innerGraph.components.off(CLight, this.refreshLights, this);
+            previous.graph.components.off(CLight, this.refreshLights, this);
         }
         if (next) {
-            next.innerGraph.components.on(CLight, this.refreshLights, this);
+            next.graph.components.on(CLight, this.refreshLights, this);
             next.setup.navigation.ins.lightsFollowCamera.on("value", this.onUpdate, this);
         }
 
@@ -189,7 +189,7 @@ export class LightToolView extends ToolView<CVLightTool>
     }
 
     protected refreshLights() {
-        this.tool.lights = this.activeDocument.getInnerComponents(CLight).filter((light) => light.ins.enabled.value);
+        this.tool.lights = this.activeDocument.getGraphComponents(CLight).filter((light) => light.ins.enabled.value);
         this.refreshLightList();
     }
 

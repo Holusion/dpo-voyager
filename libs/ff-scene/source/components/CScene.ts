@@ -203,7 +203,7 @@ export default class CScene extends CTransform
         this._preRenderList = [];
         this._postRenderList = [];
 
-        this.traverseDown(false, true, true, (component: CObject3D) => {
+        this.traverseDown(false, true, (component: CObject3D) => {
             if (component.preRender) {
                 this._preRenderList.push(component);
             }

@@ -12,28 +12,17 @@ import { types } from "../propertyTypes";
 
 import Component, { ComponentOrType, IComponentEvent } from "../Component";
 import Node, { INodeEvent, NodeOrType } from "../Node";
-import Graph from "../Graph";
 
-import CGraph from "./CGraph";
 
 ////////////////////////////////////////////////////////////////////////////////
 
 export { INodeEvent, IComponentEvent };
 
-export interface IActiveGraphEvent extends ITypedEvent<"active-graph">
-{
-    previous: Graph;
-    next: Graph;
-}
-
 /**
  * Manages selection state for nodes and components.
  * Use [[CSelection.exclusiveSelect]] to decide whether node and component selection is mutually exclusive.
- * A selection always encompasses only items in one graph, the *active graph*. When the active graph changes,
- * an [[IActiveGraphEvent]] is fired.
  *
  * ### Events
- * - *"active-graph"* - emits an [[IActiveGraphEvent]] after the active graph has changed.
  * - *<ComponentType>* - [[CSelection.selectedComponents]] emits an [[IComponentEvent]] if a component is selected/unselected.
  * - *<NodeType>* - [[CSelection.selectedNodes]] emits an [[INodeEvent]] if a node is selected/unselected.
  */
@@ -69,55 +58,13 @@ export default class CSelection extends Component
         return this.selectedComponents.getArray(componentOrClass);
     }
 
-    private _activeGraph: Graph = null;
-
     constructor(node: Node, id: string)
     {
         super(node, id);
-        this.addEvents("select-node", "select-component", "active-graph", "update");
+        this.addEvents("select-node", "select-component", "update");
 
         this.selectedNodes.on(Node, e => this.onSelectNode(e.object, e.add));
         this.selectedComponents.on(Component, e => this.onSelectComponent(e.object, e.add));
-
-        this._activeGraph = this.system.graph;
-    }
-
-    get activeGraph() {
-        return this._activeGraph;
-    }
-    set activeGraph(graph: Graph) {
-        if (graph !== this.activeGraph) {
-            this.clearSelection();
-            const previous = this._activeGraph;
-            this._activeGraph = graph;
-            this.onActiveGraph(graph);
-            this.emit<IActiveGraphEvent>({ type: "active-graph", previous, next: graph });
-        }
-    }
-
-    hasParentGraph()
-    {
-        return this._activeGraph && this._activeGraph.parent;
-    }
-
-    activateParentGraph()
-    {
-        if (this._activeGraph && this._activeGraph.parent.graph) {
-            this.activeGraph = this._activeGraph.parent.graph;
-        }
-    }
-
-    hasChildGraph()
-    {
-        return this.selectedComponents.has(CGraph);
-    }
-
-    activateChildGraph()
-    {
-        const graphComponent = this.selectedComponents.get(CGraph, true);
-        if (graphComponent) {
-            this.activeGraph = graphComponent.innerGraph;
-        }
     }
 
     create()
@@ -150,8 +97,6 @@ export default class CSelection extends Component
 
     selectNode(node?: Node, toggle: boolean = false)
     {
-        this.activeGraph = node.graph;
-
         const selectedNodes = this.selectedNodes;
         const multiSelect = this.multiSelect && toggle;
 
@@ -177,8 +122,6 @@ export default class CSelection extends Component
 
     selectComponent(component?: Component, toggle: boolean = false)
     {
-        this.activeGraph = component.graph;
-
         const selectedComponents = this.selectedComponents;
         const multiSelect = this.multiSelect && toggle;
 
@@ -215,10 +158,6 @@ export default class CSelection extends Component
     }
 
     protected onSelectComponent(component: Component, selected: boolean)
-    {
-    }
-
-    protected onActiveGraph(graph: Graph)
     {
     }
 
