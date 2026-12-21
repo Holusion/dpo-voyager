@@ -29,6 +29,7 @@ import {getFocusableElements, focusTrap} from "../../utils/focusHelpers";
 export default class TagCloud extends DocumentView
 {
     protected viewer: CVViewer;
+    protected watches = this.watch(() => this.viewer ? [ this.viewer.ins.activeTags, this.viewer.outs.tagCloud ] : []);
 
     protected get activeTags() {
         return this.viewer ? this.viewer.ins.activeTags.value.split(",")
@@ -95,15 +96,7 @@ export default class TagCloud extends DocumentView
 
     protected onActiveDocument(previous: CVDocument, next: CVDocument)
     {
-        if (previous) {
-            this.viewer.ins.activeTags.off("value", this.onUpdate, this);
-            this.viewer.outs.tagCloud.off("value", this.onUpdate, this);
-        }
-        if (next) {
-            this.viewer = next.setup.viewer;
-            this.viewer.ins.activeTags.on("value", this.onUpdate, this);
-            this.viewer.outs.tagCloud.on("value", this.onUpdate, this);
-        }
+        this.viewer = next ? next.setup.viewer : null;
     }
 
     protected onKeyDown(e: KeyboardEvent)

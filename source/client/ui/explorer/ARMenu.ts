@@ -15,7 +15,6 @@
  * limitations under the License.
  */
 
-import Subscriber from "@ff/core/Subscriber";
 
 import CVAnalytics from "../../components/CVAnalytics";
 import CVDocument from "../../components/CVDocument";
@@ -30,7 +29,15 @@ import CVScene from "client/components/CVScene";
 @customElement("sv-ar-menu")
 export default class ARMenu extends DocumentView
 {
-    protected documentProps = new Subscriber("value", this.onUpdate, this);
+    protected watches = this.watch(() => {
+        const setup = this.activeDocument?.setup;
+        return setup ? [
+            setup.viewer.ins.annotationsVisible,
+            setup.audio.outs.narrationPlaying,
+            this.arManager.outs.isPlaced,
+            this.arManager.outs.isPresenting,
+        ] : [];
+    });
     protected shareButtonSelected = false;
 
     protected get analytics() {
@@ -47,16 +54,6 @@ export default class ARMenu extends DocumentView
     {
         super.firstConnected();
         this.classList.add("sv-ar-menu-container");
-    }
-
-    protected connected()
-    {
-        super.connected();
-    }
-
-    protected disconnected()
-    {
-        super.disconnected();
     }
 
     protected render()
@@ -123,26 +120,4 @@ export default class ARMenu extends DocumentView
             viewerIns.annotationsVisible.value && viewerOuts.tagCloud.value ? "90%" : "";
     }
 
-    protected onActiveDocument(previous: CVDocument, next: CVDocument)
-    {
-        if (previous) {
-            this.documentProps.off();
-
-            this.arManager.outs.isPlaced.off("value", this.onUpdate, this);
-            this.arManager.outs.isPresenting.off("value", this.onUpdate, this);
-        }
-        if (next) {
-            const setup = next.setup;
-
-            this.documentProps.on(
-                setup.viewer.ins.annotationsVisible,
-                setup.audio.outs.narrationPlaying,
-            );
-
-            this.arManager.outs.isPlaced.on("value", this.onUpdate, this);
-            this.arManager.outs.isPresenting.on("value", this.onUpdate, this);
-        }
-
-        this.requestUpdate();
-    }
 }

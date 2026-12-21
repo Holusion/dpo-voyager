@@ -43,6 +43,8 @@ export default class PropertyBase extends CustomElement
     @property({ attribute: "aria-disabled"})
     ariaDisabled:"true"|"false"|null;
 
+    protected watches = this.watch(() => [ [ this.property, [ "value", "change" ] ] ]);
+
     protected firstConnected()
     {
         this.classList.add("sv-property");
@@ -57,13 +59,7 @@ export default class PropertyBase extends CustomElement
             if (this.type && this.property.type !== this.type) {
                 throw new Error(`not a ${this.type} property`);
             }
-            const property = changedProperties.get("property") as Property;
-            if (property) {
-                property.off("value", this.onUpdate, this);
-            }
-            if (this.property) {
-                this.property.on("value", this.onUpdate, this);
-            }
+            this.refreshWatches();
         }
 
         super.update(changedProperties);

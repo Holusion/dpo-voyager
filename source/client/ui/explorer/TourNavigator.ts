@@ -37,6 +37,13 @@ export default class TourNavigator extends DocumentView
     protected reader: CVReader;
 
     protected needsFocus: boolean = false;
+    protected watches = this.watch(() => this.activeDocument ? [
+        this.tours.outs.tourIndex,
+        this.tours.outs.stepIndex,
+        this.tours.ins.focus,
+        this.language.outs.activeLanguage,
+    ] : []);
+    protected focusWatch = this.watch(() => [ this.activeDocument && this.reader.ins.closed ], this.setFocus);
     protected firstRender: boolean = true;
     protected stepTitle: string = "";
     protected titleDiv: HTMLElement;
@@ -69,18 +76,15 @@ export default class TourNavigator extends DocumentView
             title = language.getLocalizedString("No tour selected");
             info = "---";
         }
+        // written by updated(): see there
         this.stepTitle = title;
-
-        if(this.firstRender) {
-            title = "";
-        }
 
         const exitButton = ui.isShowing(EUIElements.tour_exit) ? html`<ff-button class="sv-section-lead" transparent icon="close" title=${language.getLocalizedString("Exit Tour")} ?disabled=${!activeTour} @click=${this.onClickExit}></ff-button>` : null;
 
         return html`<div class="sv-blue-bar" role=region title="Tour Navigation" @keydown=${e =>this.onKeyDown(e)}><div class="sv-section">
             ${exitButton}
             <div class="ff-ellipsis sv-content" id="title-area" aria-live="polite" aria-atomic="true" aria-relevant="additions text" @click=${this.onClickTitle}>
-                <div class="ff-ellipsis" id="title-text"><div class="ff-ellipsis sv-title" id="title-inner">${title}</div></div>
+                <div class="ff-ellipsis" id="title-text"><div class="ff-ellipsis sv-title" id="title-inner"></div></div>
                 <div class="ff-ellipsis sv-text">${info}</div>
             </div>
             <ff-button class="sv-section-trail" transparent icon="bars" title=${language.getLocalizedString("Show Tour Menu")} @click=${this.onClickMenu}></ff-button>
@@ -160,26 +164,12 @@ export default class TourNavigator extends DocumentView
 
     protected onActiveDocument(previous: CVDocument, next: CVDocument)
     {
-        if (previous) {
-            this.tours.outs.tourIndex.off("value", this.onUpdate, this);
-            this.tours.outs.stepIndex.off("value", this.onUpdate, this);
-            this.tours.ins.focus.off("value", this.onUpdate, this);
-            this.reader.ins.closed.off("value", this.setFocus, this);
-            this.language.outs.activeLanguage.off("value", this.onUpdate, this);
-        }
         if (next) {
             this.tours = next.setup.tours;
             this.language = next.setup.language;
             this.interface = next.setup.interface;
             this.reader = next.setup.reader;
-            this.tours.outs.tourIndex.on("value", this.onUpdate, this);
-            this.tours.outs.stepIndex.on("value", this.onUpdate, this);
-            this.tours.ins.focus.on("value", this.onUpdate, this);
-            this.reader.ins.closed.on("value", this.setFocus, this);
-            this.language.outs.activeLanguage.on("value", this.onUpdate, this);
         }
-
-        this.requestUpdate();
     }
 
     protected onKeyDown(e: KeyboardEvent)

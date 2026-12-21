@@ -66,5 +66,6 @@ export default class DocumentView extends SystemView
     {
         this.activeDocument = event.next;
         this.onActiveDocument(event.previous, event.next);
+        this.refreshWatches();
     }
 }

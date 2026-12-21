@@ -69,5 +69,6 @@ export default class NodeView extends DocumentView
     {
         this.activeNode = event.next;
         this.onActiveNode(event.previous, event.next);
+        this.refreshWatches();
     }
 }

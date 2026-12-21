@@ -17,7 +17,7 @@
 
 import SystemView, { customElement, html } from "@ff/scene/ui/SystemView";
 
-import CVToolProvider, { IActiveToolEvent } from "../../components/CVToolProvider";
+import CVToolProvider from "../../components/CVToolProvider";
 import CVTool from "../../components/CVTool";
 import {getFocusableElements, focusTrap} from "../../utils/focusHelpers";
 import CVSetup from "client/components/CVSetup";
@@ -33,6 +33,11 @@ export interface IToolBarCloseEvent extends CustomEvent
 export default class ToolBar extends SystemView
 {
     protected needsFocus: boolean = false;
+    protected watches = this.watch(() => [
+        [ this.toolProvider, "active-component" ],
+        this.setup.language.outs.activeLanguage,
+        this.setup.navigation.ins.mode,
+    ]);
 
     protected get toolProvider() {
         return this.system.getMainComponent(CVToolProvider);
@@ -46,22 +51,6 @@ export default class ToolBar extends SystemView
         super.firstConnected();
         this.classList.add("sv-bottom-bar-container", "sv-tool-bar");
         this.needsFocus = true;
-    }
-
-    protected connected()
-    {
-        super.connected();
-        this.toolProvider.on<IActiveToolEvent>("active-component", this.onUpdate, this);
-        this.setup.language.outs.activeLanguage.on("value", this.onUpdate, this);
-        this.setup.navigation.ins.mode.on("value", this.onUpdate, this);
-    }
-
-    protected disconnected()
-    {
-        this.setup.navigation.ins.mode.off("value", this.onUpdate, this);
-        this.setup.language.outs.activeLanguage.off("value", this.onUpdate, this);
-        this.toolProvider.off<IActiveToolEvent>("active-component", this.onUpdate, this);
-        super.disconnected();
     }
 
     protected render()
