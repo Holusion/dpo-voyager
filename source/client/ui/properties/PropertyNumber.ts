@@ -25,7 +25,7 @@ import PropertyBase from "./PropertyBase";
 @customElement("sv-property-number")
 export default class PropertyNumber extends PropertyBase
 {
-    // same defaults as ff-property-field
+    // same defaults as the former ff-property-field
     static readonly defaultPrecision = 2;
     static readonly defaultSpeed = 0.1;
 

@@ -23,11 +23,7 @@ import StoryApplication, { IStoryApplicationProps } from "../../applications/Sto
 
 import CustomElement, { customElement, html } from "@ff/ui/CustomElement";
 import Icon from "@ff/ui/Icon";
-import DockView, { DockContentRegistry, IDockElementLayout } from "@ff/ui/DockView";
-import DockPanel from "@ff/ui/DockPanel";
-import DockStrip from "@ff/ui/DockStrip";
-
-import HierarchyTreeView from "@ff/scene/ui/HierarchyTreeView";
+import Splitter from "@ff/ui/Splitter";
 
 import NavigatorPanel from "./NavigatorPanel";
 import CVTaskProvider from "../../components/CVTaskProvider";
@@ -48,13 +44,12 @@ import EditorPanel from "./EditorPanel";
 import TourPanel from "./TourPanel";
 import TaskPanel from "./TaskPanel";
 import NotesPanel from "./NotesPanel";
-import ConsolePanel from "./ConsolePanel";
-import InspectorPanel from "./InspectorPanel";
 import AssetPanel from "./AssetPanel";
 import SettingsPanel from "./SettingsPanel";
 
 import "./styles.scss";
 import StatePanel from "./StatePanel";
+import TabStack, { Tab } from "./TabStack";
 
 ////////////////////////////////////////////////////////////////////////////////
 // STORY ICONS
@@ -109,11 +104,14 @@ export default class MainView extends CustomElement
     protected static readonly editors: EditorId[] = [ "article-editor", "tour-editor", "state-editor", "notes" ];
 
     protected application: StoryApplication;
-    protected dockView: DockView;
+    /** The panels beside the 3D view, and the 3D view with its editors below. */
+    protected layout: HTMLElement = null;
+    protected sideColumn: HTMLElement = null;
+    protected mainColumn: HTMLElement = null;
+    protected editors: TabStack = null;
 
-    protected registry: DockContentRegistry;
-    protected panels = new Map<string, DockPanel>();
-    /** The tab texts of the layout, in English. */
+    protected panels = new Map<string, Tab>();
+    /** The tab texts, in English. */
     protected tabTexts = new Map<string, string>();
 
     private layoutReady = false;
@@ -180,30 +178,10 @@ export default class MainView extends CustomElement
 
         window["voyagerStory"] = this.application;
 
-        this.dockView = null;
-
-        const system = this.application.system;
-
-        const taskProvider = system.components.get(CVTaskProvider);
+        const taskProvider = this.application.system.components.get(CVTaskProvider);
         taskProvider.ins.mode.on("value", this.onTaskMode, this);
 
-        const registry = this.registry = new Map();
-        const explorer = this.application.explorer;
-        registry.set("explorer", () => new ExplorerPanel(explorer));
-        registry.set("tour-editor", () => new TourPanel(system));
-        registry.set("state-editor", () => new StatePanel(system));
-        registry.set("task", () => new TaskPanel(system));
-        registry.set("notes", () => new NotesPanel(system));
-        registry.set("console", () => new ConsolePanel(system));
-        registry.set("navigator", () => new NavigatorPanel(system));
-        registry.set("hierarchy", () => new HierarchyTreeView(system));
-        registry.set("inspector", () => new InspectorPanel(system));
-        registry.set("assets", () => new AssetPanel(system));
-        registry.set("article-editor", () => new EditorPanel(system));
-        registry.set("settings", () => new SettingsPanel(system));
-        registry.set("derivatives", () => this.createElement("div"));
-
-        this.addEventListener(DockView.changeEvent, this.updateContext);
+        this.addEventListener(TabStack.changeEvent, this.updateContext);
         this.addEventListener(ArticleEditor.changeEvent, this.updatePanels);
         this.addEventListener(TaskBar.foldEvent, (event: CustomEvent<boolean>) => {
             this.narrow = event.detail;
@@ -227,31 +205,39 @@ export default class MainView extends CustomElement
 
         this.appendElement(new TaskBar(this.application.system));
 
-        this.dockView = this.appendElement(DockView);
-        this.dockView.setLayout(MainView.layout, this.registry);
-
-        const panels = Array.from(this.dockView.getElementsByTagName(DockPanel.tagName)) as DockPanel[];
-        panels.forEach(panel => {
-            const { contentId, text } = panel.getLayout();
-            this.panels.set(contentId, panel);
-            this.tabTexts.set(contentId, text);
-        });
+        // The side column holds the navigator and the settings, the main column the 3D view and its editors.
+        const system = this.application.system;
+        const layout = this.layout = this.appendElement("div");
+        layout.classList.add("sv-layout");
+        const side = this.sideColumn = this.addColumn("sv-column-side");
+        this.addStack(side, 30, [
+            [ "navigator", "Navigator", new NavigatorPanel(system) ],
+            [ "assets", "Media", new AssetPanel(system) ],
+        ]);
+        this.addStack(side, 70, [
+            [ "settings", "Settings", new SettingsPanel(system), "eye" ],
+            [ "derivatives", "Assets", this.createElement("div"), "hierarchy" ],
+            [ "task", "Task", new TaskPanel(system) ],
+        ]);
         this.getContent<HTMLElement>("derivatives").classList.add("sv-panel", "sv-panel-content");
 
-        // The explorer takes the space the side columns and the editors leave.
-        this.getColumn("navigator").style.flexGrow = "0";
-        this.getColumn("hierarchy").style.flexGrow = "0";
-        this.getColumn("navigator").classList.add("sv-column-side");
-        this.getColumn("explorer").classList.add("sv-column-main");
-        this.getColumn("hierarchy").classList.add("sv-column-expert");
-        const editors = this.panels.get("article-editor").parentStack;
-        editors.style.flexGrow = "0";
+        const main = this.mainColumn = this.addColumn("sv-column-main");
         // The explorer and the editors have their own headers; the task picks the editor.
-        editors.classList.add("sv-dock-untabbed");
-        this.panels.get("explorer").parentStack.classList.add("sv-dock-untabbed");
+        this.addStack(main, 70, [
+            [ "explorer", "Explorer", new ExplorerPanel(this.application.explorer) ],
+        ]).classList.add("sv-untabbed");
+        const editors = this.editors = this.addStack(main, 30, [
+            [ "article-editor", "Article Editor", new EditorPanel(system) ],
+            [ "tour-editor", "Tour Editor", new TourPanel(system) ],
+            [ "state-editor", "State Editor", new StatePanel(system) ],
+            [ "notes", "Note Editor", new NotesPanel(system) ],
+        ]);
+        editors.classList.add("sv-untabbed", "sv-collapsed");
+        editors.previousElementSibling.classList.add("sv-hidden");
+        editors.setAttribute("inert", "");
         editors.addEventListener("transitionend", event => {
             if (event.target === editors && event.propertyName === "flex-basis") {
-                editors.classList.remove("sv-dock-sliding");
+                editors.classList.remove("sv-sliding");
                 window.dispatchEvent(new Event("resize"));
             }
         });
@@ -260,7 +246,7 @@ export default class MainView extends CustomElement
         // on a screen with room for both. The side out of view keeps a slice of the screen at its edge, under
         // the peek: clicking it, or dragging it in, brings that side into view. Beside the drawer, the 3D view
         // stays in view, and the peek is a grip on the drawer's edge that takes it away.
-        const peek = this.peek = this.dockView.appendElement("button");
+        const peek = this.peek = this.createElement("button", null, layout);
         peek.type = "button";
         peek.classList.add("sv-peek");
         peek.innerHTML = `<ff-icon name="cog"></ff-icon>`;
@@ -285,18 +271,36 @@ export default class MainView extends CustomElement
 
         this.appendElement(new SaveOverlay(this.application.system));
 
-        // Strips set their sizes from their first layout: everything must be visible until then.
-        const strips = Array.from(this.dockView.getElementsByTagName(DockStrip.tagName)) as DockStrip[];
-        Promise.all(strips.map(strip => strip.updateComplete)).then(() => {
-            this.layoutReady = true;
-            // The strips measured their columns against their content, which on a narrow screen is wider than
-            // the layout's share of it: the columns take the layout's sizes for when the screen widens.
-            const columns = MainView.layout.type === "strip" ? MainView.layout.elements : [];
-            [ "navigator", "explorer", "hierarchy" ].forEach((id, index) => this.getColumn(id).size = columns[index].size);
-            this.updatePanels();
-            this.updateNarrow();
-            this.slideEditors = true;
+        this.layoutReady = true;
+        this.updatePanels();
+        this.updateNarrow();
+        this.slideEditors = true;
+    }
+
+    /** A column of the layout, after a splitter from the previous one. */
+    protected addColumn(className: string)
+    {
+        if (this.layout.firstElementChild) {
+            this.layout.appendChild(new Splitter()).direction = "horizontal";
+        }
+        const column = this.createElement("div", null, this.layout);
+        column.classList.add(className);
+        return column;
+    }
+
+    /** A stack of tabs in a column, taking the given share of its height. */
+    protected addStack(column: HTMLElement, size: number, tabs: [ string, string, HTMLElement, string? ][])
+    {
+        if (column.firstElementChild) {
+            column.appendChild(new Splitter()).direction = "vertical";
+        }
+        const stack = column.appendChild(new TabStack());
+        stack.style.flexBasis = `${size}%`;
+        tabs.forEach(([ id, text, content, icon ]) => {
+            this.panels.set(id, stack.addTab(content, text, icon));
+            this.tabTexts.set(id, text);
         });
+        return stack;
     }
 
     protected connected()
@@ -356,7 +360,7 @@ export default class MainView extends CustomElement
     protected onActiveNode(event: IActiveNodeEvent)
     {
         this.updatePanels();
-        if (!event.next?.model && this.panels.get("derivatives")?.header.active) {
+        if (!event.next?.model && this.panels.get("derivatives")?.active) {
             this.selectContext(this.taskProvider.activeComponent ? "task" : "settings");
         }
     }
@@ -409,7 +413,7 @@ export default class MainView extends CustomElement
         MainView.editors.forEach(id => this.panels.get(id).available = id === editor);
         // An editor comes forward when it gets work.
         if (editor && editor !== this.editor) {
-            this.panels.get(editor).activatePanel();
+            this.panels.get(editor).activate();
         }
         const editorShown = !!editor !== !!this.editor;
         this.editor = editor;
@@ -417,20 +421,13 @@ export default class MainView extends CustomElement
         if (editorShown) {
             this.updateNarrow();
         }
-
-        const inspection = this.getColumn("hierarchy");
-        if (inspection.classList.contains("sv-dock-hidden") === tasks.expertMode) {
-            inspection.classList.toggle("sv-dock-hidden", !tasks.expertMode);
-            inspection.previousElementSibling.classList.toggle("sv-dock-hidden", !tasks.expertMode);
-            window.dispatchEvent(new Event("resize"));
-        }
     }
 
     /** A narrow screen may gain or lose the room for the drawer. */
     protected onResize()
     {
         if (this.narrow && this.layoutReady
-            && this.classList.contains("sv-drawer") !== this.dockView.clientWidth >= 2 * MainView.drawerWidth) {
+            && this.classList.contains("sv-drawer") !== this.layout.clientWidth >= 2 * MainView.drawerWidth) {
             this.updateNarrow();
         }
     }
@@ -438,19 +435,18 @@ export default class MainView extends CustomElement
     /** Lays out a narrow screen as one column: the panels or the 3D view with its editors; see styles.scss. */
     protected updateNarrow()
     {
-        // Strips set their sizes from their first layout, which must see every column.
         if (!this.layoutReady) {
             return;
         }
         const narrow = this.narrow;
-        const drawer = narrow && this.dockView.clientWidth >= 2 * MainView.drawerWidth;
+        const drawer = narrow && this.layout.clientWidth >= 2 * MainView.drawerWidth;
         const wasNarrow = this.classList.contains("sv-narrow");
         this.classList.toggle("sv-narrow", narrow);
         this.classList.toggle("sv-drawer", drawer);
         this.classList.toggle("sv-show-panels", narrow && this.showPanels);
         // Both columns stay laid out, so the 3D view keeps its size; the one out of sight must not take focus.
-        this.getColumn("navigator").toggleAttribute("inert", narrow && !this.showPanels);
-        this.getColumn("explorer").toggleAttribute("inert", narrow && !drawer && this.showPanels);
+        this.sideColumn.toggleAttribute("inert", narrow && !this.showPanels);
+        this.mainColumn.toggleAttribute("inert", narrow && !drawer && this.showPanels);
 
         // Beside the drawer, the 3D view stays: the peek closes the drawer rather than bringing the view back.
         // Otherwise it tells whether an editor waits with the 3D view.
@@ -545,8 +541,8 @@ export default class MainView extends CustomElement
     protected getPeekTravel()
     {
         const slice = this.peekSlice;
-        return this.classList.contains("sv-drawer") ? this.getColumn("navigator").offsetWidth - slice
-            : this.dockView.clientWidth - 2 * slice;
+        return this.classList.contains("sv-drawer") ? this.sideColumn.offsetWidth - slice
+            : this.layout.clientWidth - 2 * slice;
     }
 
     /** The width the out-of-view side keeps on screen; the peek's width while the panels are out of view. */
@@ -558,8 +554,8 @@ export default class MainView extends CustomElement
     /** Places both sides and the slice part of the way from the 3D view (0) to the panels (1); null lets go. */
     protected setPeekProgress(progress: number | null)
     {
-        const side = this.getColumn("navigator");
-        const main = this.getColumn("explorer");
+        const side = this.sideColumn;
+        const main = this.mainColumn;
         if (progress === null) {
             side.style.transform = main.style.transform = main.style.left = this.peek.style.left = "";
             return;
@@ -597,23 +593,23 @@ export default class MainView extends CustomElement
     /** The editors slide in below the explorer when there is one to show, and away when there is none. */
     protected showEditors(show: boolean)
     {
-        const editors = this.panels.get("article-editor").parentStack;
-        if (editors.classList.contains("sv-dock-collapsed") !== show) {
+        const editors = this.editors;
+        if (editors.classList.contains("sv-collapsed") !== show) {
             return;
         }
         if (this.slideEditors) {
-            editors.classList.add("sv-dock-sliding");
+            editors.classList.add("sv-sliding");
         }
-        editors.classList.toggle("sv-dock-collapsed", !show);
+        editors.classList.toggle("sv-collapsed", !show);
         editors.toggleAttribute("inert", !show);
-        editors.previousElementSibling.classList.toggle("sv-dock-hidden", !show);
+        editors.previousElementSibling.classList.toggle("sv-hidden", !show);
         window.dispatchEvent(new Event("resize"));
     }
 
     protected selectContext(id: "settings" | "derivatives" | "task")
     {
         if (this.layoutReady) {
-            this.panels.get(id).activatePanel();
+            this.panels.get(id).activate();
             this.updateContext();
         }
     }
@@ -621,118 +617,19 @@ export default class MainView extends CustomElement
     /** The Assets tab runs the Assets task while it shows. */
     protected updateContext()
     {
-        const assets = !!this.panels.get("derivatives")?.header.active;
+        const assets = !!this.panels.get("derivatives")?.active;
         this.taskProvider.assetsPanelActive = assets;
         // Capture overlays the thumbnail crop box on the viewport; see styles.scss.
         this.classList.toggle("sv-capture-active", !assets && this.taskProvider.activeComponent instanceof CVCaptureTask);
     }
 
-    protected getContent<T extends Element>(id: string): T
+    protected getContent<T extends HTMLElement>(id: string): T
     {
-        return this.panels.get(id)?.firstElementChild as T;
-    }
-
-    /** The strip holding the given panel's stack. */
-    protected getColumn(id: string)
-    {
-        return this.panels.get(id).parentStack.parentElement as DockStrip;
+        return this.panels.get(id)?.content as T;
     }
 
     /** The width of the panels' drawer beside the 3D view; see styles.scss. */
     protected static readonly drawerWidth = 320;
     /** How far the pointer moves on the slice before it drags rather than clicks. */
     protected static readonly peekDragThreshold = 6;
-
-    protected static readonly layout: IDockElementLayout = {
-        type: "strip",
-        direction: "horizontal",
-        size: 1,
-        elements: [{
-            type: "strip",
-            direction: "vertical",
-            size: 0.2,
-            elements: [{
-                type: "stack",
-                size: 0.3,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "navigator",
-                    text: "Navigator"
-                }, {
-                    contentId: "assets",
-                    text: "Media"
-                }]
-            }, {
-                type: "stack",
-                size: 0.7,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "settings",
-                    text: "Settings",
-                    icon: "eye"
-                }, {
-                    contentId: "derivatives",
-                    text: "Assets",
-                    icon: "hierarchy"
-                }, {
-                    contentId: "task",
-                    text: "Task"
-                }]
-            }]
-        },{
-            type: "strip",
-            direction: "vertical",
-            size: 0.6,
-            elements: [{
-                type: "stack",
-                size: 0.7,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "explorer",
-                    text: "Explorer"
-                }]
-            }, {
-                type: "stack",
-                size: 0.3,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "article-editor",
-                    text: "Article Editor"
-                }, {
-                    contentId: "tour-editor",
-                    text: "Tour Editor"
-                }, {
-                    contentId: "state-editor",
-                    text: "State Editor"
-                }, {
-                    contentId: "notes",
-                    text: "Note Editor"
-                }]
-            }]
-        }, {
-            type: "strip",
-            direction: "vertical",
-            size: 0.2,
-            elements: [{
-                type: "stack",
-                size: 0.6,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "hierarchy",
-                    text: "Hierarchy"
-                }]
-            }, {
-                type: "stack",
-                size: 0.4,
-                activePanelIndex: 0,
-                panels: [{
-                    contentId: "inspector",
-                    text: "Inspector"
-                }, {
-                    contentId: "console",
-                    text: "Console"
-                }]
-            }]
-        }]
-    };
 }

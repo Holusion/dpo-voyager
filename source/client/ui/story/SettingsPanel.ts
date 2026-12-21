@@ -19,7 +19,6 @@ import Node from "@ff/graph/Node";
 import Property from "@ff/graph/Property";
 import System from "@ff/graph/System";
 
-import "@ff/scene/ui/PropertyView";
 
 import { customElement, html, property } from "@ff/ui/CustomElement";
 import Tree from "@ff/ui/Tree";

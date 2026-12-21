@@ -17,10 +17,8 @@
 
 import SystemView, { customElement, html } from "@ff/scene/ui/SystemView";
 
-import "./DocumentList";
 import "./NodeTree";
 
-import CVTaskProvider from "../../components/CVTaskProvider";
 import CVMediaManager from "../../components/CVMediaManager";
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -28,12 +26,6 @@ import CVMediaManager from "../../components/CVMediaManager";
 @customElement("sv-navigator-panel")
 export default class NavigatorPanel extends SystemView
 {
-    protected watches = this.watch(() => [ this.taskProvider.ins.mode ]);
-
-    protected get taskProvider() {
-        return this.system.getMainComponent(CVTaskProvider);
-    }
-
     protected firstConnected()
     {
         this.classList.add("sv-panel", "sv-navigator-panel");
@@ -42,20 +34,7 @@ export default class NavigatorPanel extends SystemView
     protected render()
     {
         const system = this.system;
-        const expertMode = this.taskProvider.expertMode;
-
-        const documentList = expertMode ? html`<div class="ff-splitter-section ff-flex-column" style="flex-basis: 30%">
-            <div class="sv-panel-header">
-                <ff-icon name="document"></ff-icon>
-                <div class="ff-text">Documents</div>
-            </div>
-            <div class="ff-flex-item-stretch"><div class="ff-scroll-y">
-                <sv-document-list .system=${system}></sv-document-list>
-            </div></div>
-            </div>
-            <ff-splitter direction="vertical"></ff-splitter>` : null;
-
-        return html`${documentList}
+        return html`
             <div class="ff-splitter-section ff-flex-column" style="flex-basis: 70%">
                 <div class="sv-panel-header">
                     <ff-icon name="hierarchy"></ff-icon>

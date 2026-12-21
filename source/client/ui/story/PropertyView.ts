@@ -17,7 +17,6 @@
 
 import Property from "@ff/graph/Property";
 
-import "@ff/scene/ui/PropertyField";
 import "@ff/ui/ColorButton";
 
 import CustomElement, { customElement, property, html } from "@ff/ui/CustomElement";

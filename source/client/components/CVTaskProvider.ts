@@ -98,10 +98,6 @@ export default class CVTaskProvider extends CComponentProvider<CVTask>
         return this.getSystemComponent(CVLanguageManager);
     }
 
-    get expertMode() {
-        return this.ins.mode.getValidatedValue() === ETaskMode.Expert;
-    }
-
     update(context)
     {
         const ins = this.ins;
