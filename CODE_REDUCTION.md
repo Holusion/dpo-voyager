@@ -22,11 +22,11 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 | 3 | Replace the dock system with a fixed layout | −1,100 to −1,300 estimated; with #5, −2,687 done | Medium | 2 |
 | 5 | One property editor, drop the expert column | −600 to −900 estimated; done with #3 | Medium | 2 |
 | E | Story tasks without the component layer | −400 to −700 on a closer look; deferred | High | after 3 |
-| M | Merge `libs/ff-*` into the client | small | Low (but see upstream) | 3 |
-| A | One document instead of a graph of documents | −1,000 to −2,000 | High | 3 |
-| B | One scene hierarchy instead of two | −800 to −1,200 | High | 3 |
-| 6+ | Remove property links | −350 | High | 3 |
-| G | Lean ff-graph core | −1,500 to −2,500 | High | 3 |
+| M | Merge `libs/ff-*` into the client | small; −134 done | Low (but see upstream) | 3 |
+| A | One document instead of a graph of documents | −1,000 to −2,000 estimated; −669 done (the graph part) | High | 3 |
+| B | One scene hierarchy instead of two | −800 to −1,200 estimated; −340 done | High | 3 |
+| 6+ | Remove property links | −350 estimated; −495 done | High | 3 |
+| G | Lean ff-graph core | −1,500 to −2,500 estimated; −485 done (unused API only) | High | 3 |
 | D | One storage layer | −1,000 to −1,500 (uncertain) | Medium | 4 |
 | F | One timeline for animation | −800 to −1,200 | High | 5 |
 
@@ -44,7 +44,7 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 Run 0 (cleanup) ── done
 Run 1 (tests → serialization → lights) ── done
 Run 2 (C → 3 + 5) ── done; E deferred until after Run 3
-Run 3 (M → A → B → links → G)  ← A spike can start early; G last
+Run 3 (M → A → B → links → G) ── done; A's permanent document and G's rewrite deferred
 Run 4 (D)                      ← independent; easier after M
 Run 5 (F)                      ← after Run 3 if Run 3 happens
 ```
@@ -162,6 +162,42 @@ Done in three stacked branches on `upstream/master`:
 3. **B:** use three.js's scene graph as the only hierarchy. It touches every component that walks the hierarchy, so it comes after A, which already reduces the graphs to one. Do #5 first if the expert Hierarchy panel is to go.
 4. **Links (6+):** remove property links and replace the dozen call sites with direct value forwarding. Easier after A and B, which shrink the update-order questions links answer.
 5. **G:** lean ff-graph core. Last, because its savings come from A, B and the links removal; on its own it would only restate the current design.
+
+**Done,** in six branches on `upstream/master`, stacked:
+
+| Branch | Base | Content | Lines |
+|--------|------|---------|------:|
+| `reduce/3-base` | upstream | Merge of the upstream-bound branches so far: 0a, 0b, 1c (with 1a, 1b) and 2b (with 2a) | — |
+| `reduce/3a-libs` | 3-base | M: one `libs/tsconfig.json` with the client's settings (`npm run check-libs`) in place of six composite lib builds that no longer compiled (402 errors) | +12 / −146 |
+| `reduce/3b-flat-graph` | 3a | A: documents create their nodes in the system graph, their scene under the master scene. `CGraph`, `CRenderGraph`, `acrossGraphs`, graph scopes and the selection's active graph removed | +87 / −756 |
+| `reduce/3c-one-hierarchy` | 3b | B: `CHierarchy` folded into `CTransform`, keeping the API that has callers | +153 / −493 |
+| `reduce/3d-follow` | 3c | 6+: `Property.follow()` in place of links; `PropertyLink`, `LinkableSorter` and `convert` removed | +149 / −644 |
+| `reduce/3e-lean-graph` | 3d | G: unused ff-graph and ff-scene API removed (~90 methods) | +3 / −488 |
+
+In all, −2,123 lines; ff-graph's sources went from 5,227 lines to 3,459.
+
+- **How it was checked:** tsc errors equal the base (4), `npm run check-libs` is clean, `npm test` passes (119, with new follow tests), and the webpack build passes. In the browser:
+  - The DOM of the explorer and story in 21 UI states matches the base build.
+  - Reloading the explorer's `document` twice leaves one document, as it loaded.
+  - Hierarchy queries, traversal, event propagation and hierarchy events return the same on every node before and after 3c.
+  - Every followed value matches before and after 3d: bounding boxes, units, the environment light, AR settings, and lights following the camera.
+- **Bugs fixed on the way (3b):**
+  - Reloading the explorer piled up documents. `SceneView` unsubscribed a different callback from the one it subscribed, and `CVImagePlane.dispose` threw when its image never loaded.
+  - With one graph, the old document must go before the new one is created, and a document disposes its scene's nodes before the setup they use.
+- **Behaviour changes (3d):**
+  - An object property no longer resets to null when it stops following.
+  - `setValue(value, silent, noevent)` no longer reaches followers.
+- **Update order still matters:** the round-trip tests fail if a followed component isn't updated before its followers, so `Graph.sort` keeps a short depth-first pass over the follow sources.
+- **Deferred: A's permanent document.**
+  - What it means: views would subscribe once, instead of on every active-document change.
+  - What it would save: the handlers total 377 lines in 27 methods, half of them in tasks (E). Their subscribe and unsubscribe lines would move to `create()`/`dispose()`, so the saving is about 150–200 lines.
+  - What it costs: rebuilding the explorer on every `document` or `root` attribute change, because `fromData` doesn't reset what a document leaves out.
+- **Not done: B as "three.js only".**
+  - The tree in `CTransform` is about 100 lines, and the three.js tree also holds the objects of non-transform components.
+  - Mapping objects back to components would cost as much as it saves.
+- **Not done: G's rewrite.** What remains is property groups, components, the update loop, registries, providers and `CTweenMachine` (473 lines, part of F). A lean core with the same property model would save perhaps 1,000–1,500 more, but it is a rewrite of what everything stands on.
+- **E can go now:** links are gone, and providers scope only to a node or the system.
+- **Merging into our `master`:** Run 3 adds no conflicts. The four files that conflict (`AnnotationSprite`, `CVModel2`, `CVOrbitNavigation`, `CVViewer`) are the ones `reduce/3-base` already conflicts in.
 
 ### Run 4: Storage layer (D)
 
@@ -399,4 +435,5 @@ It also removes the "keep it generic" constraint that justifies 2, 5, 6 and ever
 
 1. **Run 0:** done, about 3,100 lines in three branches (see PR #14).
 2. **Run 1:** done, about −580 lines of code plus round-trip tests, in three branches (see PR #14).
-3. **The A spike, on a throwaway branch:** what falls away decides whether Run 3 is worth it, and how much of C to convert in Run 2.
+3. **Run 2:** done, about −2,900 lines on our `master`'s side (see PR #14).
+4. **Run 3:** done, about −2,100 lines on upstream's side, in six branches (see PR #14). Next: E on our `master` once Run 3 is merged there, then D.
