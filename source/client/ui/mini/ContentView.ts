@@ -41,12 +41,12 @@ export default class ContentView extends SystemView
 
     protected connected()
     {
-        this.assetManager.outs.busy.on("value", this.performUpdate, this);
+        this.assetManager.outs.busy.on("value", this.onUpdate, this);
     }
 
     protected disconnected()
     {
-        this.assetManager.outs.busy.off("value", this.performUpdate, this);
+        this.assetManager.outs.busy.off("value", this.onUpdate, this);
     }
 
     protected render()

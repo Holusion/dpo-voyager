@@ -6,7 +6,7 @@
  */
 
 import CustomElement, { customElement, property, html, PropertyValues } from "./CustomElement";
-import {ifDefined} from 'lit-html/directives/if-defined';
+import {ifDefined} from "lit/directives/if-defined.js";
 
 ////////////////////////////////////////////////////////////////////////////////
 

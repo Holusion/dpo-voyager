@@ -15,7 +15,7 @@
  * limitations under the License.
  */
 	
-import {live} from "lit-html/directives/live";
+import {live} from "lit/directives/live.js";
 
 import Property from "@ff/graph/Property";
 import { customElement, property, PropertyValues, html } from "@ff/ui/CustomElement";

@@ -76,7 +76,7 @@ export default class PropertyString extends PropertyBase
             <input ?disabled=${this.ariaDisabled === "true"} type="text" class="sv-property-field ff-input"
                 .value=${text} 
                 @change=${this.onChange}
-                @focus=${(e)=>{ e.target.select();}}}
+                @focus=${(e)=>{ e.target.select();}}
                 @keypress=${(e)=>{if(e.key === "Enter"){e.target.blur();}}}
             >
         `;

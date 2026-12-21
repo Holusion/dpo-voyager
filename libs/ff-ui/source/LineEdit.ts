@@ -65,6 +65,8 @@ export default class LineEdit extends CustomElement
     focus()
     {
         this.requestFocus = true;
+        // render now: Lit only performs an update that was requested
+        this.requestUpdate();
         this.performUpdate();
     }
 

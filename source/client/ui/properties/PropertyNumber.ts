@@ -110,7 +110,7 @@ export default class PropertyNumber extends PropertyBase
                     max=${max ?? ""}
                     .value=${text}
                     @change=${this.onChange}
-                    @focus=${(e)=>{ e.target.select();}}}
+                    @focus=${(e)=>{ e.target.select();}}
                     @keypress=${(e)=>{if(e.key === "Enter"){e.target.blur();}}}
                 >
                 ${schema.percent ? html`<span class="ff-off ff-unit">%</span>` : null}

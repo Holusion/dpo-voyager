@@ -21,7 +21,7 @@ import "@ff/ui/Button";
 import { ITour } from "client/schema/setup";
 import { ELanguageType } from "client/schema/common";
 import {getFocusableElements, focusTrap} from "../../utils/focusHelpers"
-import { unsafeHTML } from "lit-html/directives/unsafe-html";
+import { unsafeHTML } from "lit/directives/unsafe-html.js";
 
 ////////////////////////////////////////////////////////////////////////////////
 

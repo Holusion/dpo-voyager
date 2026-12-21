@@ -6,13 +6,13 @@
  */
 
 import { TypeOf, Dictionary } from "@ff/core/types";
-import { LitElement } from "lit-element";
+import { LitElement, type PropertyValues } from "lit";
 
 ////////////////////////////////////////////////////////////////////////////////
 
-export { property, PropertyValues } from "lit-element";
-export { html, svg, render, TemplateResult } from "lit-html";
-export { repeat } from "lit-html/directives/repeat";
+export { property } from "lit/decorators.js";
+export { html, svg, render, type PropertyValues, type TemplateResult } from "lit";
+export { repeat } from "lit/directives/repeat.js";
 
 @customElement("ff-custom-element")
 export default class CustomElement extends LitElement
@@ -178,6 +178,19 @@ export default class CustomElement extends LitElement
     protected createRenderRoot()
     {
         return this.shady ? super.createRenderRoot() : this;
+    }
+
+    protected update(changedProperties: PropertyValues)
+    {
+        // As lit-html 1 did, clear the element before its first render and render before an end
+        // marker: elements appended outside of render() (popups, for example) then survive re-renders.
+        if (!this.hasUpdated && this.renderRoot === this && this.render !== LitElement.prototype["render"]) {
+            const end = document.createComment("");
+            this.replaceChildren(end);
+            this.renderOptions.renderBefore = end;
+        }
+
+        super.update(changedProperties);
     }
 
     protected firstConnected()
