@@ -19,9 +19,9 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 | 1 | Declarative document serialization | −1,200 to −1,400 estimated; −143 done | Low, with round-trip tests | 1 |
 | 4 | Collapse the light stack | −700 to −1,000 estimated; −441 done | Medium | 1 |
 | C | Reactive UI binding, Lit 3 | −500 to −800 estimated; −250 done | Medium | 2 |
-| 3 | Replace the dock system with a fixed layout | −1,100 to −1,300 | Medium | 2 |
-| 5 | One property editor, decide on the expert column | −600 to −900 | Medium | 2 |
-| E | Story tasks without the component layer | −1,000 to −1,500 | High | 2 |
+| 3 | Replace the dock system with a fixed layout | −1,100 to −1,300 estimated; with #5, −2,687 done | Medium | 2 |
+| 5 | One property editor, drop the expert column | −600 to −900 estimated; done with #3 | Medium | 2 |
+| E | Story tasks without the component layer | −400 to −700 on a closer look; deferred | High | after 3 |
 | M | Merge `libs/ff-*` into the client | small | Low (but see upstream) | 3 |
 | A | One document instead of a graph of documents | −1,000 to −2,000 | High | 3 |
 | B | One scene hierarchy instead of two | −800 to −1,200 | High | 3 |
@@ -43,7 +43,7 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 ```
 Run 0 (cleanup) ── done
 Run 1 (tests → serialization → lights) ── done
-Run 2 (C → 3 + 5 → E)          ← C before 3/5/E; 5 before B
+Run 2 (C → 3 + 5) ── done; E deferred until after Run 3
 Run 3 (M → A → B → links → G)  ← A spike can start early; G last
 Run 4 (D)                      ← independent; easier after M
 Run 5 (F)                      ← after Run 3 if Run 3 happens
@@ -117,7 +117,43 @@ Done in three stacked branches on `upstream/master`:
   - `NodeTree` subscribed again on disconnect.
   - `TourPanel`, `ChromeView` and `MainMenu` stayed on the document that was active when they connected.
 - **Why the savings are smaller than estimated:** many handlers do more than subscribe. The story's `MainView` is left for #3, and `SceneView` keeps its own document handling.
-- **Remaining dev-mode warning:** Lit 3 flags ff-scene's `PropertyField` for scheduling an update right after one. It's a performance note only.
+- **Remaining dev-mode warning:** Lit 3 flags ff-scene's `PropertyField` for scheduling an update right after one. It's a performance note only, and #5 deletes `PropertyField`.
+
+**#3 and #5 are done,** in one branch, with the expert column dropped:
+
+| Branch | Base | Content | Lines |
+|--------|------|---------|------:|
+| `reduce/2d-layout` | 2c | Fixed columns and a `TabStack` element in place of the dock; Hierarchy, Inspector, Console and the document list removed, with ff-scene's property UI | +338 / −3,025, +55 tests |
+
+- **What went:**
+  - the five `Dock*` files and their CSS
+  - `HierarchyTreeView`, `SelectionView`, and ff-scene's `PropertyView`, `PropertyField` and `PropertyTree`
+  - `PopupOptions`, used only by `PropertyField`
+  - the story's `InspectorPanel`, `ConsolePanel` and `DocumentList`
+- **What stayed:**
+  - the Expert task set (its tasks, not its column)
+  - the `.ff-property-tree` and `.ff-property-field` rules the Settings panel and the import menu use
+- **Savings:** larger than estimated, because the expert column took its tree, property editor and popup menu with it.
+- **How it was checked:** the story was compared with our `master`'s build at 1600, 800 and 420 pixels wide, through tab switches and two tasks. The checks covered:
+  - the position and size of every panel, which is the same
+  - pixel diffs
+  - dragging the column and stack splitters
+  - the notes editor sliding in and out
+  - the drawer and peek
+  - widening the screen again
+
+  The one difference: the side column's stacks split exactly 30/70, where the dock measured 30.094%, so the Settings tab sits one pixel higher.
+
+**E is deferred.** A closer look shows less glue than assumed:
+
+- **The boundary is small:** each task view touches its task 0 to 17 times, mostly through a few properties and events.
+- **Most task code is real work:**
+  - pointer tools and the per-frame `tick()` (Pose)
+  - saving and restoring the viewport settings (`CVTask`)
+  - property links to the model (Pose)
+  - the provider's rule that only one task runs, or the Assets task while its tab shows
+- **What merging task and view would save:** file headers and imports, the `ins`/`outs` declarations, the `update()` dispatch on changed inputs, and `createView()`. That comes to about 400–700 lines across ten tasks.
+- **Why wait:** tasks lean on the graph for `tick()`, links and the provider's scoping, so G (Run 3) changes what E would be written against. Rewriting all ten tasks first would mean writing them twice.
 
 ### Run 3: Graph core (M → A → B → links → G)
 
@@ -172,7 +208,7 @@ Checked against `Smithsonian/dpo-voyager` `master` (875c886, rc-69, 2026-12-01).
 
 - **Run 0** became three branches: two on upstream (#8, #9 and #2; then #6) and a small fork one.
 - **Run 1** is all upstream work; merging it into our `master` needs a few fork-only fields added to the tables.
-- **Run 2** is fork work, except C's foundation (Lit 3 plus the controller), which goes upstream first. The order becomes: C foundation (upstream) → C conversion, #3 + #5 → E (fork). The foundation branches also convert the views that are the same in both repositories, so they don't conflict with our `master`.
+- **Run 2** is fork work, except C's foundation (Lit 3 plus the controller), which goes upstream first. The order becomes: C foundation (upstream) → C conversion, #3 + #5 (fork). E waits for Run 3. The foundation branches also convert the views that are the same in both repositories, so they don't conflict with our `master`.
 - **Run 3, Run 4 and Run 5** are upstream work if upstream agrees. If not, they become fork-only, and our `master` diverges for good in the engine, which is the same decision the old constraint asked for.
 
 ### Workflow
@@ -325,6 +361,7 @@ The figures below come from sizing the code involved, not from a design. Each ne
 - **Today:** each editor mode is a `CV*Task` component paired with a `*TaskView` element (5,500 lines), plus 2,000 lines of tools and the task/tool providers.
 - **The glue:** activating and deactivating tasks, provider events, and copying state between task and view.
 - **Proposal:** let each view own its state and talk to the scene directly.
+- **Measured in Run 2:** the glue is thinner than this assumed. See Run 2 for the numbers and why E now waits for G.
 
 ### F. One timeline for animation
 
