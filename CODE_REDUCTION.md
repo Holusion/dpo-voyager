@@ -89,7 +89,7 @@ Done in three stacked branches on `upstream/master`:
 
 **Merging into our `master`:** `CVModel2`, `CVViewer` and `CVOrbitNavigation` conflict, because our fork saves more fields (`castShadow`, `receiveShadow`, the `Default` shadow side, `introEnabled`, `pivot`). Each needs table entries added; the logic doesn't change.
 
-### Run 2: Story editor UI (C → 3 + 5 → E)
+### Run 2: Story editor UI (C → 3 + 5; E deferred)
 
 1. **C first:** with automatic subscriptions in place, #3, #5 and E are written once in the new style instead of the old. The move to Lit 3 belongs in C.
    - **Overlap with A:** about 460 lines of C's target are active-document handlers that A would delete. If A is planned, leave them alone in C, or run the A spike first (see Run 3).
