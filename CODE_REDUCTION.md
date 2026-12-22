@@ -27,7 +27,7 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 | B | One scene hierarchy instead of two | −800 to −1,200 estimated; −340 done | High | 3 |
 | 6+ | Remove property links | −350 estimated; −495 done | High | 3 |
 | G | Lean ff-graph core | −1,500 to −2,500 estimated; −485 done (unused API only) | High | 3 |
-| D | One storage layer | −1,000 to −1,500 (uncertain) | Medium | 4 |
+| D | One storage layer | −1,000 to −1,500 estimated; −232 done | Medium | 4 |
 | F | One timeline for animation | −800 to −1,200 | High | 5 |
 
 ## Constraints for every run
@@ -45,7 +45,7 @@ Run 0 (cleanup) ── done
 Run 1 (tests → serialization → lights) ── done
 Run 2 (C → 3 + 5) ── done; E deferred until after Run 3
 Run 3 (M → A → B → links → G) ── done; A's permanent document and G's rewrite deferred
-Run 4 (D)                      ← independent; easier after M
+Run 4 (D) ── done, much smaller than estimated
 Run 5 (F)                      ← after Run 3 if Run 3 happens
 ```
 
@@ -202,6 +202,28 @@ In all, −2,123 lines; ff-graph's sources went from 5,227 lines to 3,459.
 ### Run 4: Storage layer (D)
 
 Independent of the others. It is easier after M (ff-scene's `CAssetManager` and `WebDAVProvider` become app code) and touches the Media panel, so coordinate it with Run 2's panel work.
+
+**Done,** in one branch on our fork, as the fork changed the media manager, the writer and save reporting:
+
+| Branch | Base | Content | Lines |
+|--------|------|---------|------:|
+| `reduce/4a-storage` | `reduce/2d-layout` | `IStorage` with `WebDAVStorage` and `MemoryStorage`; `CAssetManager` merged into `CVMediaManager`; `CVStandaloneFileManager` and `WebDAVProvider` removed | +692 / −924 code, +82 tests |
+
+- **What was duplicated:** only the file access itself.
+  - `CVMediaManager` branched on the standalone file manager in seven methods.
+  - `CVAssetWriter`, `CVOverlayTask`, `ArticleEditor` and `CVStoryApplication` each checked for it too, and the writer and the overlay task made their own PUT requests.
+  - All of them now go through `mediaManager.storage`.
+- **Why the estimate was wrong:** the 4,600 lines counted the readers (`io/*`, `CVAssetReader`), the `Derivative`/`Asset` models and `CVModel2`'s loading code. Read closely, those are thin wrappers around three.js loaders, revision tracking and document data, not a second copy of anything. What's left is small, for instance `AudioReader`'s hand-written XHR (~25 lines).
+- **How it was checked:**
+  - tsc, `check-libs`, `npm test` (240, with new `MemoryStorage` tests) and the webpack build pass.
+  - Against `reduce/2d-layout`, both served by the repository's WebDAV dev server, a script drove the media manager and the writer: upload, create folder, rename, move, move selected, delete selected, conditional writes and a document save. In standalone mode it dropped a scene with files, read them back through blob URLs, wrote, renamed, deleted and downloaded the package. The trees, the files on disk and the zip match, apart from the rename fix.
+  - The DOM in the 21 UI states matches.
+- **Bugs fixed:**
+  - Renaming a file in the scene's top folder moved it to the server's root, outside the scene. The bug is upstream too.
+  - Dragging files between folders of the media tree, and creating folders, did nothing useful in standalone mode.
+- **Behaviour changes:**
+  - Media panel uploads now fail on an HTTP error instead of being taken as done.
+  - An overlay map saved in standalone mode clears its unsaved flag.
 
 ### Run 5: Animation timeline (F)
 
@@ -436,4 +458,5 @@ It also removes the "keep it generic" constraint that justifies 2, 5, 6 and ever
 1. **Run 0:** done, about 3,100 lines in three branches (see PR #14).
 2. **Run 1:** done, about −580 lines of code plus round-trip tests, in three branches (see PR #14).
 3. **Run 2:** done, about −2,900 lines on our `master`'s side (see PR #14).
-4. **Run 3:** done, about −2,100 lines on upstream's side, in six branches (see PR #14). Next: E on our `master` once Run 3 is merged there, then D.
+4. **Run 3:** done, about −2,100 lines on upstream's side, in six branches (see PR #14).
+5. **Run 4:** done, −232 lines on our fork (see PR #14). Next: E on our `master` once Run 3 is merged there, then F.
