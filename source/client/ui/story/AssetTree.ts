@@ -9,7 +9,7 @@ import System from "@ff/graph/System";
 
 import Tree, { customElement, property, html } from "@ff/ui/Tree";
 
-import CAssetManager, { IAssetEntry, IAssetTreeChangeEvent } from "../components/CAssetManager";
+import CVMediaManager, { IAssetEntry, IAssetTreeChangeEvent } from "../../components/CVMediaManager";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -22,7 +22,7 @@ export default class AssetTree extends Tree<IAssetEntry>
     @property({ type: String })
     path: string = "";
 
-    protected assetManager: CAssetManager = null;
+    protected assetManager: CVMediaManager = null;
 
     constructor()
     {
@@ -42,7 +42,7 @@ export default class AssetTree extends Tree<IAssetEntry>
     {
         super.connected();
 
-        this.assetManager = this.system.components.get(CAssetManager);
+        this.assetManager = this.system.components.get(CVMediaManager);
         this.assetManager.on<IAssetTreeChangeEvent>("tree-change", this.onTreeChange, this);
         this.onTreeChange({ type: "tree-change", root: this.assetManager.root });
     }

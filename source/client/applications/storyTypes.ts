@@ -27,7 +27,6 @@ import CVAnnotationsTask from "../components/CVAnnotationsTask";
 import CVArticlesTask from "../components/CVArticlesTask";
 import CVToursTask from "../components/CVToursTask";
 import CVDerivativesTask from "../components/CVDerivativesTask";
-import CVStandaloneFileManager from "../components/CVStandaloneFileManager";
 import CVOverlayTask from "../components/CVOverlayTask";
 import CVAudioTask from "../components/CVAudioTask";
 import CVActionsTask from "client/components/CVActionsTask";
@@ -44,7 +43,6 @@ const types = [
     CVStoryApplication,
     CVAssetWriter,
     CVMediaManager,
-    CVStandaloneFileManager,
     CVTimeManager,
 
     CVTaskProvider,

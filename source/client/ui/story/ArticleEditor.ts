@@ -52,7 +52,7 @@ import CVAssetWriter, { WriteConflictError } from "../../components/CVAssetWrite
 import CVLanguageManager from "../../components/CVLanguageManager";
 
 import CVMediaManager, { IAssetOpenEvent, IAssetRenameEvent } from "../../components/CVMediaManager";
-import CVStandaloneFileManager from "../../components/CVStandaloneFileManager";
+import MemoryStorage from "../../io/MemoryStorage";
 import CVReader from "../../components/CVReader";
 
 
@@ -86,8 +86,10 @@ export default class ArticleEditor extends SystemView
     protected get assetWriter() {
         return this.system.getMainComponent(CVAssetWriter);
     }
-    protected get standaloneFileManager() {
-        return this.system.getMainComponent(CVStandaloneFileManager, true);
+    /** The files in memory, in standalone mode. */
+    protected get memoryStorage() {
+        const storage = this.mediaManager.storage;
+        return storage instanceof MemoryStorage ? storage : null;
     }
     protected get articleReader() {
         return this.system.getComponent(CVReader);
@@ -204,7 +206,7 @@ export default class ArticleEditor extends SystemView
         // transform absolute to article-relative URLs
         content = content.replace(/(src=\")(.*?)(\")/g, (match, pre, assetUrl, post) => {
             if((assetUrl as string).startsWith("blob")) {
-                assetUrl = this.standaloneFileManager.blobUrlToFileUrl(assetUrl);
+                assetUrl = this.memoryStorage.getPath(assetUrl);
                 assetUrl = assetUrl.replace(CVMediaManager.articleFolder + "/", '');
                 return pre + assetUrl + post;
             }
@@ -364,7 +366,7 @@ export default class ArticleEditor extends SystemView
                 editor.editorUpload.addFilter((img) => {
                     const blobInfo = editor.editorUpload.blobCache.getByUri(img.src);
                     if(blobInfo) {
-                        if(this.standaloneFileManager) {
+                        if(this.memoryStorage) {
                             const filename = this.mediaManager.getUniqueName(CVMediaManager.articleFolder + "/" + blobInfo.filename());
                             const fullPath = CVMediaManager.articleFolder + "/" + filename;
                             this.mediaManager.uploadFile(fullPath, blobInfo.blob())

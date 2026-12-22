@@ -33,7 +33,7 @@ import {Vector2, CanvasTexture, Mesh, MeshStandardMaterial} from 'three';
 import VGPUPicker from "../utils/VGPUPicker";
 import { EDerivativeQuality, EAssetType, EMapType } from "client/schema/model";
 import CVAssetReader from "./CVAssetReader";
-import CVStandaloneFileManager from "./CVStandaloneFileManager";
+import CVMediaManager from "./CVMediaManager";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -517,30 +517,17 @@ export default class CVOverlayTask extends CVTask
     protected saveTexture(filePath: string, uri: string, quality: EDerivativeQuality) 
     {
 
-        const fileURL = this.assetManager.getAssetUrl(filePath);
         const fileName = this.assetManager.getAssetName(filePath);
         const blob = convert.dataURItoBlob(uri);
-        const file = new File([blob], fileName);
-        const standaloneFM = this.graph.getMainComponent(CVStandaloneFileManager, true);
 
-        if(standaloneFM) {
-            standaloneFM.addFile(filePath, [blob]);
-            new Notification(`Saved ${fileName} to scene package.`, "info", 4000);    
-        }
-        else {
-            fetch(fileURL, {
-                method:"PUT",
-                body: file,
-            })
+        this.graph.getMainComponent(CVMediaManager).storage.put(filePath, blob, blob.type)
             .then(() => {
                 this.setSaveNeeded(false);
-                //this.updateImageMeta(quality, this._mimeType, filePath);
-                new Notification(`Successfully uploaded image to '${fileURL}'`, "info", 4000);
+                new Notification(`Saved image '${fileName}'`, "info", 4000);
             })
             .catch(e => {
-                new Notification(`Failed to upload image to '${fileURL}'`, "error", 8000);
+                new Notification(`Failed to save image '${fileName}'`, "error", 8000);
             });
-        }
     }
 
     protected setSaveNeeded(isDirty: boolean) 

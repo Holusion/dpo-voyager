@@ -37,7 +37,7 @@ import { assetRevisions } from "../io/AssetRevisions";
 import CVLanguageManager from "./CVLanguageManager";
 import CVMediaManager from "./CVMediaManager";
 import CVMeta from "./CVMeta";
-import CVStandaloneFileManager from "./CVStandaloneFileManager";
+import MemoryStorage from "../io/MemoryStorage";
 
 ////////////////////////////////////////////////////////////////////////////////
 
@@ -131,9 +131,6 @@ export default class CVStoryApplication extends Component
     }
     protected get meta() {
         return this.system.getComponent(CVMeta);
-    }
-    protected get standaloneFileManager() {
-        return this.system.getComponent(CVStandaloneFileManager, true);
     }
 
     constructor(node: Node, id: string)
@@ -349,15 +346,14 @@ export default class CVStoryApplication extends Component
         }
 
         // Standalone save
-        const fileManager : CVStandaloneFileManager = this.standaloneFileManager;
+        const storage = this.mediaManager.storage as MemoryStorage;
         const saveFiles = [];
 
         const fileName = this.assetManager.getAssetName(cvDocument.assetPath);
         saveFiles.push({ name: fileName, lastModified: new Date(), input: json });
 
-        const files = fileManager.getFiles().filter(file => file != null && !file.name.endsWith(".json"));
-        files.forEach(file => {
-            saveFiles.push({ name: fileManager.getFilePath(file.name)+file.name, lastModified: new Date(), input: file });
+        storage.getFiles().filter(([ path, file ]) => !file.name.endsWith(".json")).forEach(([ path, file ]) => {
+            saveFiles.push({ name: path, lastModified: new Date(), input: file });
         });
 
         // Zipping can't be interrupted: a cancel stops the wait instead, and nothing is downloaded.

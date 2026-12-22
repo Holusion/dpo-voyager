@@ -1,6 +1,6 @@
 import { expect } from "chai";
 
-import WebDAVProvider from "@ff/scene/assets/WebDAVProvider";
+import WebDAVStorage from "client/io/WebDAVStorage";
 
 
 const origin = "http://localhost:8000";
@@ -32,11 +32,11 @@ function listing(folder: string)
 // plain, with a non-ASCII character, with a space: URL encoding changes the last two
 const folders = [ "scene", "scène", "my scene" ];
 
-describe("WebDAVProvider", function(){
+describe("WebDAVStorage", function(){
   describe("parseListing()", function(){
     folders.forEach(folder => {
       it(`returns paths relative to root folder '${folder}'`, function(){
-        const provider = new WebDAVProvider(`${origin}/${encodeURI(folder)}/`);
+        const provider = new WebDAVStorage(`${origin}/${encodeURI(folder)}/`);
 
         const paths = provider.parseListing(listing(folder)).map(info => info.path);
 

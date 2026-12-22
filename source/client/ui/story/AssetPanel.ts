@@ -18,7 +18,7 @@
 import { showMessageBox } from "../MessageBox";
 import Notification from "@ff/ui/Notification";
 
-import "@ff/scene/ui/AssetTree";
+import "./AssetTree";
 
 import CVMediaManager from "../../components/CVMediaManager";
 import CVTaskProvider, { ETaskMode } from "../../components/CVTaskProvider";

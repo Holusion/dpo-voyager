@@ -32,7 +32,6 @@ import ArticlesTaskView from "../ui/story/ArticlesTaskView";
 import CVMediaManager, { IAssetRenameEvent } from "./CVMediaManager";
 import CVAssetWriter from "./CVAssetWriter";
 import { ELanguageStringType, ELanguageType, DEFAULT_LANGUAGE } from "client/schema/common";
-import CVStandaloneFileManager from "./CVStandaloneFileManager";
 import CVAnnotationView from "./CVAnnotationView";
 
 ////////////////////////////////////////////////////////////////////////////////

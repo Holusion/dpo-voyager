@@ -15,33 +15,20 @@
  * limitations under the License.
  */
 
-import Component, { Node } from "@ff/graph/Component";
+import Component from "@ff/graph/Component";
 
 import { INodeComponents } from "../nodes/NVNode";
-import { HTTPError } from "../utils/errors";
-
 import CVDocument from "./CVDocument";
 import CVAssetManager from "./CVAssetManager";
-import CVStandaloneFileManager from "./CVStandaloneFileManager"
-
+import CVMediaManager from "./CVMediaManager";
 import { assetRevisions } from "../io/AssetRevisions";
-
+import { WriteConflictError } from "../io/WebDAVStorage";
 
 ////////////////////////////////////////////////////////////////////////////////
 
-/**
- * Thrown when a server refuses a conditional write because the asset changed since we read it —
- * `409 Conflict` or `412 Precondition Failed`. Nothing was written.
- */
-export class WriteConflictError extends HTTPError
-{
-    constructor(readonly response: Response, message: string, url: string = response.url)
-    {
-        super(url, response.status, message);
-        this.name = "WriteConflictError";
-    }
-}
+export { WriteConflictError };
 
+/** Writes the scene's files to the media manager's storage. */
 export default class CVAssetWriter extends Component
 {
     static readonly typeName: string = "CVAssetWriter";
@@ -51,87 +38,17 @@ export default class CVAssetWriter extends Component
 
     static readonly isSystemSingleton = true;
 
-
-
-    constructor(node: Node, id: string)
-    {
-        super(node, id);
-
-        const loadingManager = this.assetManager.loadingManager;
-
-    }
-
     protected get assetManager() {
         return this.getMainComponent(CVAssetManager);
     }
-    protected get standaloneFileManager() {
-        return this.getGraphComponent(CVStandaloneFileManager, true);
+    protected get mediaManager() {
+        return this.getMainComponent(CVMediaManager);
     }
 
-
-    /**
-     * Writes an asset and returns the response.
-     * Rejects with a [[WriteConflictError]] if the server refused a conditional write, or with an [[HTTPError]] if it
-     * refused it otherwise: the file was not written. Rejects with a "NetworkError" if no answer arrives: the server
-     * was unreachable or the connection was lost, maybe after the file was received. Rejects with an "AbortError" if
-     * the signal aborts first.
-     */
-    async put(body: string|BlobPart, contentType :string, assetPath: string, {signal}:{signal?:AbortSignal}={}): Promise<Response>
+    /** Writes an asset and returns the response. See [[WebDAVStorage.put]] for how a refused write rejects. */
+    put(body: string|BlobPart, contentType :string, assetPath: string, {signal}:{signal?:AbortSignal}={}): Promise<Response>
     {
-
-        const standaloneManager = this.standaloneFileManager;
-        if(standaloneManager) {
-            standaloneManager.addFile(assetPath, [body]);
-            return new Response(null, { status: 204 });
-        }
-
-        const url = this.assetManager.getAssetUrl(assetPath);
-        const headers :Record<string, string> = {
-            "Accept": "text/plain",
-            "Content-Type": contentType,
-        };
-
-        const etag = assetRevisions.get(url);
-        if (etag) {
-            headers["If-Match"] = etag;
-        }
-
-        let res: Response;
-        try {
-            res = await fetch(url, {
-                method: "PUT",
-                headers,
-                body,
-                signal,
-            });
-        }
-        catch (e) {
-            if (e?.name === "AbortError") {
-                throw e;
-            }
-            throw new DOMException(`Failed to reach ${url}: ${e?.message ?? e}`, "NetworkError");
-        }
-
-        // WebDAV answers 409 to an unconditional PUT with a missing parent collection, which is
-        // a different problem: only a conditional write can be refused for being out of date.
-        if (etag && (res.status === 409 || res.status === 412)) {
-            throw new WriteConflictError(res,
-                `'${assetPath}' was modified since it was read, and nothing was written`, url);
-        }
-
-        if(!res.ok) {
-            // The status is the answer; the explanation is a bonus that may fail to arrive.
-            const txt = await res.text().catch(() => "");
-            throw new HTTPError(url, res.status, txt || res.statusText);
-        }
-
-        // On 205 the entity-tag names content we do not have, so it must not be adopted here:
-        // the caller either reloads, picking up the new tag with it, or keeps the one we hold.
-        if (res.status !== 205) {
-            assetRevisions.update(url, res);
-        }
-
-        return res;
+        return this.mediaManager.storage.put(assetPath, body, contentType, {signal});
     }
 
     async putJSON(json: any, assetPath: string, {signal}:{signal?:AbortSignal}={}): Promise<Response>

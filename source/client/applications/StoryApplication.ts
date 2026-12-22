@@ -39,7 +39,7 @@ import NVoyagerStory from "../nodes/NVoyagerStory";
 
 import MainView from "../ui/story/MainView";
 import CVTaskProvider, { ETaskMode } from "../components/CVTaskProvider";
-import CVStandaloneFileManager from "client/components/CVStandaloneFileManager";
+import MemoryStorage from "client/io/MemoryStorage";
 import { ELanguageType } from "client/schema/common";
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -188,7 +188,7 @@ export default class StoryApplication
         else if (modeText.startsWith("stand")) {
             mode = ETaskMode.Standalone;
             props.dragdrop = true;
-            app.createComponent(CVStandaloneFileManager);
+            this.mediaManager.storage = new MemoryStorage(this.assetManager);
         }     
         this.mediaManager.rootUrl = this.assetManager.baseUrl;
         // if dragging/dropping have to assume that a non-loading url is still valid

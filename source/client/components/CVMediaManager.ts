@@ -15,9 +15,9 @@
  * limitations under the License.
  */
 
-import CAssetManager, { IAssetOpenEvent as IIndexedAssetOpenEvent, IFileInfo, IAssetTreeChangeEvent, IAssetEntry } from "@ff/scene/components/CAssetManager";
+import Component from "@ff/graph/Component";
+import { Dictionary } from "@ff/core/types";
 import Notification from "@ff/ui/Notification";
-import CVStandaloneFileManager from "./CVStandaloneFileManager";
 import CVAssetManager from "./CVAssetManager";
 import resolvePathname from "resolve-pathname";
 import { ITypedEvent } from "@ff/graph/Component";
@@ -36,11 +36,29 @@ import CVAssetReader from "./CVAssetReader";
 import NVNode from "client/nodes/NVNode";
 import CVImagePlane from "./CVImagePlane";
 import { dispatchImportFiles, IFileImportResult } from "client/io/ImportFilesEvent";
+import IStorage, { IFileInfo } from "client/io/Storage";
+import WebDAVStorage from "client/io/WebDAVStorage";
+import MemoryStorage from "client/io/MemoryStorage";
 
 ////////////////////////////////////////////////////////////////////////////////
 
-export interface IAssetOpenEvent extends IIndexedAssetOpenEvent
+export { IFileInfo };
+
+export interface IAssetEntry
 {
+    info: IFileInfo;
+    expanded: boolean;
+    children: IAssetEntry[];
+}
+
+export interface IAssetTreeChangeEvent extends ITypedEvent<"tree-change">
+{
+    root: IAssetEntry;
+}
+
+export interface IAssetOpenEvent extends ITypedEvent<"asset-open">
+{
+    asset: IAssetEntry;
     path?: string;
 }
 
@@ -50,15 +68,46 @@ export interface IAssetRenameEvent extends ITypedEvent<"asset-rename">
     newPath: string;
 }
 
-export default class CVMediaManager extends CAssetManager
+/**
+ * The scene's files, as the story editor's media panel shows them, and the operations on them.
+ * They are kept in a [[WebDAVStorage]], or a [[MemoryStorage]] in standalone mode.
+ */
+export default class CVMediaManager extends Component
 {
     static readonly typeName: string = "CVMediaManager";
+    static readonly isGraphSingleton = true;
 
     static readonly articleFolder: string = "articles";
 
-    protected get standaloneFileManager() {
-        return this.getGraphComponent(CVStandaloneFileManager, true);
+    private _storage: IStorage = new WebDAVStorage();
+    private _assetsByPath: Dictionary<IAssetEntry> = {};
+    private _rootAsset: IAssetEntry = null;
+    private _selection = new Set<IAssetEntry>();
+
+    get storage() {
+        return this._storage;
     }
+    set storage(storage: IStorage) {
+        storage.rootUrl = this._storage.rootUrl;
+        storage.onChange = () => this.refresh();
+        this._storage = storage;
+        this.refresh();
+    }
+
+    get root() {
+        return this._rootAsset;
+    }
+    get rootUrl() {
+        return this._storage.rootUrl;
+    }
+    set rootUrl(url: string) {
+        this._storage.rootUrl = url;
+        this.refresh().then(() => this.rootUrlChanged());
+    }
+    get selectedAssets() {
+        return Array.from(this._selection.values());
+    }
+
     protected get assetManager() {
         return this.system.getMainComponent(CVAssetManager);
     }
@@ -97,7 +146,7 @@ export default class CVMediaManager extends CAssetManager
 
     protected rootUrlChanged(): Promise<any>
     {
-        if(this.assetManager.ins.baseUrlValid.value && !this.standaloneFileManager) {
+        if(this.assetManager.ins.baseUrlValid.value) {
             return this.createArticleFolder();
         }
         return Promise.resolve();
@@ -126,17 +175,8 @@ export default class CVMediaManager extends CAssetManager
     {
         const filename = decodeURI(name);
         const filepath = folder?.info?.path?.length > 1 ? folder.info.path + filename : filename;
-        const url = resolvePathname(filepath, this.rootUrl);
-        
-        if(this.standaloneFileManager) {
-            this.standaloneFileManager.addFile(filepath, [blob]);
-            this.refresh();
-            return Promise.resolve();
-        }
-        else {
-            const params: RequestInit = { method: "PUT", credentials: "include", body: new File([blob], filename) };
-            return fetch(url, params).then(() => this.refresh());
-        }
+
+        return this._storage.put(filepath, blob, blob.type, { credentials: "include" }).then(() => this.refresh());
     }
 
     ingestFiles(files: Map<string, File>)
@@ -148,9 +188,9 @@ export default class CVMediaManager extends CAssetManager
         if(documentProvided) {
             fileArray.push(fileArray.splice(docIndex,1)[0]);
 
-            // we have a new scene, so clear out standalone file manager
-            if(this.standaloneFileManager) {
-                this.standaloneFileManager.reload();
+            // we have a new scene, so clear out the files of the old one
+            if (this._storage instanceof MemoryStorage) {
+                this._storage.clear();
             }
         }
 
@@ -401,22 +441,26 @@ export default class CVMediaManager extends CAssetManager
 
     uploadFiles(files: FileList, folder: IAssetEntry): Promise<any>
     {
-        const standaloneManager = this.standaloneFileManager;
-        if(standaloneManager) {
-            ; // TODO - considering removing this support
-        }
-        else {
-            Array.from(files).forEach(file => {
-                const uniqName = this.getUniqueName(folder.info.path + file.name);
-                const file_uri = folder.info.path + uniqName;
-                this.uploadFile(uniqName, file, folder).then(() => {
-                    if (file.name.toLowerCase().match(/\.(hdr|jpg|jpeg|png)$/)) {     
-                        this.handleImageImport(file_uri);
-                    }
-                });
+        Array.from(files).forEach(file => {
+            const uniqName = this.getUniqueName(folder.info.path + file.name);
+            const file_uri = folder.info.path + uniqName;
+            this.uploadFile(uniqName, file, folder).then(() => {
+                if (file.name.toLowerCase().match(/\.(hdr|jpg|jpeg|png)$/)) {
+                    this.handleImageImport(file_uri);
+                }
             });
-            return Promise.resolve(); // TODO - improve error handling
-        }
+        });
+        return Promise.resolve(); // TODO - improve error handling
+    }
+
+    createFolder(parentFolder: IAssetEntry, folderName: string)
+    {
+        return this._storage.createFolder(parentFolder.info.path + folderName).then(() => this.refresh());
+    }
+
+    exists(asset: IAssetEntry | string): Promise<boolean>
+    {
+        return this._storage.exists(typeof asset === "object" ? asset.info.path : asset);
     }
 
     /** Known document assets can be opened before the optional media index is loaded. */
@@ -426,27 +470,50 @@ export default class CVMediaManager extends CAssetManager
             this.emit<IAssetOpenEvent>({ type: "asset-open", asset: null, path: asset });
         }
         else {
-            super.open(asset);
+            this.emit<IAssetOpenEvent>({ type: "asset-open", asset });
         }
     }
 
-    refresh()
+    select(asset: IAssetEntry, toggle: boolean)
     {
-        const standaloneManager = this.standaloneFileManager;
-        if(standaloneManager) {
-            const infos = standaloneManager.getFileInfos();
-            this.root = this.createAssetTree(infos); 
-            this.emit<IAssetTreeChangeEvent>({ type: "tree-change", root: this.root });
-            return Promise.resolve();
+        const selection = this._selection;
+
+        if (toggle && selection.has(asset)) {
+            selection.delete(asset);
         }
         else {
-            if(this.assetManager.ins.baseUrlValid.value) {
-                return super.refresh();
+            if (!toggle) {
+                selection.clear();
             }
-            else {
-                return Promise.resolve();
+            if (asset) {
+                selection.add(asset);
             }
         }
+
+        this.emit<IAssetTreeChangeEvent>({ type: "tree-change", root: this._rootAsset });
+    }
+
+    isSelected(asset: IAssetEntry)
+    {
+        return this._selection.has(asset);
+    }
+
+    getAssetByPath(path: string)
+    {
+        return this._assetsByPath[path];
+    }
+
+    refresh(): Promise<void>
+    {
+        // a server's files are listed once its URL is known to hold the scene
+        if (this._storage instanceof WebDAVStorage && !this.assetManager.ins.baseUrlValid.value) {
+            return Promise.resolve();
+        }
+
+        return this._storage.list().then(infos => {
+            this._rootAsset = this.createAssetTree(infos);
+            this.emit<IAssetTreeChangeEvent>({ type: "tree-change", root: this._rootAsset });
+        });
     }
 
     rename(asset: IAssetEntry, name: string): Promise<void>
@@ -456,18 +523,12 @@ export default class CVMediaManager extends CAssetManager
             return Promise.reject();
         }
 
-        const parts = asset.info.path.split("/");
-        parts.pop();
-        const newPath = parts.join("/") + "/" + name;
+        // same folder, new name (a file at the root has no folder part)
+        const newPath = asset.info.path.replace(/[^/]*$/, name);
 
-        const standaloneManager = this.standaloneFileManager;
-        if(standaloneManager) {
-            standaloneManager.renameFile(asset.info.url, name);
-            return this.refresh().then(() => this.postRenameHandler(asset.info.path, newPath));
-        }
-        else {
-            return super.rename(asset, name).then(() => this.postRenameHandler(asset.info.path, newPath));
-        }
+        return this._storage.move(asset.info.path, newPath)
+            .then(() => this.refresh())
+            .then(() => this.postRenameHandler(asset.info.path, newPath));
     }
 
     protected postRenameHandler(oldPath: string, newPath: string)
@@ -485,47 +546,35 @@ export default class CVMediaManager extends CAssetManager
 
     delete(asset: IAssetEntry)
     {
-        const standaloneManager = this.standaloneFileManager;
-        if(standaloneManager) {
-            standaloneManager.deleteFile(asset.info.url);
-            return this.refresh();
-        }
-        else {
-            return super.delete(asset);
-        }
+        return this._storage.delete(asset.info.path).then(() => this.refresh());
     }
 
     deleteSelected()
     {
         const selected = this.selectedAssets;
-        const standaloneManager = this.standaloneFileManager;
-        if(standaloneManager) {
-            selected.forEach(file => standaloneManager.deleteFile(file.info.url));
-            selected.filter(asset => asset.info.name.toLowerCase().endsWith(".hdr"))
-                .forEach(asset => this.environment.deleteImage(asset.info.path));
 
-            return this.refresh();
-        }
-        else {
-            return super.deleteSelected().then(() => {
-              selected
+        return Promise.all(selected.map(asset => this._storage.delete(asset.info.path))).then(() => {
+            selected
                 .filter(asset => asset.info.name.toLowerCase().endsWith(".hdr"))
                 .forEach(asset => this.environment.deleteImage(asset.info.path));
-            });
-        }
+            return this.refresh();
+        });
     }
 
+    /** Moves an asset to a folder; if the folder has a file of that name already, the asset is deleted. */
     move(asset: IAssetEntry, destinationFolder: IAssetEntry)
     {
-        const standaloneManager = this.standaloneFileManager;
-        const destinationUrl = destinationFolder.info.path + asset.info.url.split('/').pop();
-        if(standaloneManager) {
-            standaloneManager.moveFile(asset.info.url, destinationUrl);
-            return this.refresh();
-        }
-        else {
-            return this.exists(destinationUrl).then((result) => {return result ? super.delete(asset) : super.move(asset, destinationFolder)});
-        }
+        const destinationPath = destinationFolder.info.path + asset.info.name;
+
+        return this.exists(destinationPath)
+            .then(exists => exists ? this._storage.delete(asset.info.path) : this._storage.move(asset.info.path, destinationPath))
+            .then(() => this.refresh());
+    }
+
+    moveSelected(destinationFolder: IAssetEntry)
+    {
+        return Promise.all(this.selectedAssets.map(asset =>
+            this._storage.move(asset.info.path, destinationFolder.info.path + asset.info.name))).then(() => this.refresh());
     }
 
     refreshRoot()
@@ -538,12 +587,50 @@ export default class CVMediaManager extends CAssetManager
     getUniqueName(path: string) : string
     {
         let filename = path.split("/").pop();
-        const standaloneManager = this.standaloneFileManager;
-        const exists = standaloneManager ? standaloneManager.getFile(path) : this.getAssetByPath(path);
-        if(exists) {
+        if(this.getAssetByPath(path)) {
             filename = Date.now() + "_" + filename;
         }
 
         return filename;
+    }
+
+    protected createAssetTree(infos: IFileInfo[]): IAssetEntry
+    {
+        infos.sort((a, b) => a.url < b.url ? -1 : (a.url > b.url ? 1 : 0));
+
+        const root: IAssetEntry = {
+            info: infos[0],
+            expanded: true,
+            children: []
+        };
+
+        for (let i = 1, ni = infos.length; i < ni; ++i) {
+            const info = infos[i];
+            const parts = info.path.split("/").filter(part => !!part);
+            let entry = root;
+
+            for (let j = 0, nj = parts.length; j < nj; ++j) {
+                const part = parts[j];
+
+                if (j < nj - 1) {
+                    entry = entry.children.find(child => child.info.name === part);
+                    if (!entry) {
+                        break;
+                    }
+                }
+                else {
+                    const asset: IAssetEntry = {
+                        info,
+                        expanded: true,
+                        children: []
+                    };
+
+                    this._assetsByPath[decodeURI(info.path)] = asset;
+                    entry.children.push(asset);
+                }
+            }
+        }
+
+        return root;
     }
 }
