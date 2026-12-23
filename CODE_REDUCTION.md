@@ -28,7 +28,7 @@ Baseline (TS + SCSS, excluding tests and server): **~68k lines**, of which `sour
 | 6+ | Remove property links | −350 estimated; −495 done | High | 3 |
 | G | Lean ff-graph core | −1,500 to −2,500 estimated; −485 done (unused API only) | High | 3 |
 | D | One storage layer | −1,000 to −1,500 estimated; −232 done | Medium | 4 |
-| F | One timeline for animation | −800 to −1,200 | High | 5 |
+| F | One timeline for animation | dropped after reading (see F) | — | 5 |
 
 ## Constraints for every run
 
@@ -46,6 +46,7 @@ Run 1 (tests → serialization → lights) ── done
 Run 2 (C → 3 + 5) ── done; E deferred until after Run 3
 Run 3 (M → A → B → links → G) ── done; A's permanent document and G's rewrite deferred
 Run 4 (D) ── done, much smaller than estimated
+Run 5 (F) ── dropped: no shared mechanism
 Run 5 (F)                      ← after Run 3 if Run 3 happens
 ```
 
@@ -426,6 +427,18 @@ The figures below come from sizing the code involved, not from a design. Each ne
 - **Today:** `CTweenMachine`, `CVSnapshots`, `CVTours`, `CVActionManager`, `CVAudioManager` and their tasks total about 3,500 lines. Tours are sequences of snapshots, actions trigger state changes, and audio runs on its own clock.
 - **Proposal:** one timeline/state model that still reads and writes the current document format.
 
+**Checked in Run 5 and dropped.** Read closely, the five components share no mechanism, so there is nothing to merge:
+- `CTweenMachine` and `CVSnapshots` interpolate property values between saved states. `CVSnapshots` adds what Voyager needs on top: camera arcs that keep their winding, annotation-view timing, state changes on a subset of properties, and the document format.
+- `CVTours` is navigation over those states: step requests, language-dependent texts, saving the scene before a tour and restoring it after.
+- `CVActionManager` plays the models' glTF clips through three.js's `AnimationMixer`, and changes annotation visibility. Its coupling to tours (queueing clips until a step's transition ends) is a few event handlers.
+- `CVAudioManager` drives an `HTMLAudioElement`, with captions, languages and a player view.
+
+One timeline would put interpolation, clip playback and audio behind one clock and one data model. That's a redesign with new behaviour to define and test, not a reduction; its size would be close to what it replaces. The unused-method scan finds nothing in these files. What's left is small and local:
+- unused outputs and inputs on `CTweenMachine` (`time`, `completed`, `start`, `switch`, `count`, `clear`): about 15 lines;
+- the five language getter/setter pairs in `CVTours`, which a helper could shorten by about 45 lines.
+
+The task halves (`CVToursTask`, `CVActionsTask`, `CVAudioTask` and their views, about 1,600 lines) belong to E.
+
 ### G. Lean ff-graph core
 
 After A, B and the links removal, what is left of ff-graph's core is about 3–4k lines: property groups, components, the update loop, registries, events (`Publisher`), trackers and providers. A lean core with the same property model might be ~1.5k.
@@ -459,4 +472,5 @@ It also removes the "keep it generic" constraint that justifies 2, 5, 6 and ever
 2. **Run 1:** done, about −580 lines of code plus round-trip tests, in three branches (see PR #14).
 3. **Run 2:** done, about −2,900 lines on our `master`'s side (see PR #14).
 4. **Run 3:** done, about −2,100 lines on upstream's side, in six branches (see PR #14).
-5. **Run 4:** done, −232 lines on our fork (see PR #14). Next: E on our `master` once Run 3 is merged there, then F.
+5. **Run 4:** done, −232 lines on our fork (see PR #14).
+6. **Run 5:** F dropped after reading the code (see F). Next: E on our `master` once Run 3 is merged there.
