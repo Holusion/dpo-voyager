@@ -47,7 +47,6 @@ Run 2 (C → 3 + 5) ── done; E deferred until after Run 3
 Run 3 (M → A → B → links → G) ── done; A's permanent document and G's rewrite deferred
 Run 4 (D) ── done, much smaller than estimated
 Run 5 (F) ── dropped: no shared mechanism
-Run 5 (F)                      ← after Run 3 if Run 3 happens
 ```
 
 ### Run 0: Cleanup (8, 9, 2, 6)
